@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>حرب القلاع</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1220;
+    font-family: 'Cairo', system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #game { display: block; touch-action: none; cursor: grab; }
+  #game.dragging { cursor: grabbing; }
+
+  #hud { position: fixed; top: 0; left: 0; right: 0; padding: 10px 12px;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 8px; pointer-events: none; z-index: 5; flex-wrap: wrap; }
+  .hud-left { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  .pill { background: rgba(8, 16, 32, 0.78);
+    border: 1px solid rgba(120, 170, 255, 0.25);
+    border-radius: 999px; padding: 6px 13px;
+    color: #cfe1ff; font-size: 13px; font-weight: 700;
+    backdrop-filter: blur(8px); white-space: nowrap; }
+  .pill b { color: #7fb0ff; }
+
+  .hud-right { display: flex; gap: 6px; pointer-events: auto; }
+  .icon-btn { width: 42px; height: 42px; border-radius: 12px;
+    background: rgba(8, 16, 32, 0.82);
+    border: 1px solid rgba(120, 170, 255, 0.3);
+    color: #cfe1ff; font-size: 18px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; backdrop-filter: blur(8px); font-family: inherit; }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.on { background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    border-color: rgba(147, 197, 253, 0.7); color: #fff; }
+
+  #bottomBar { position: fixed; bottom: 10px; left: 0; right: 0;
+    padding: 0 12px; display: flex; align-items: flex-end;
+    justify-content: space-between; gap: 8px; pointer-events: none; z-index: 5; }
+  #unitSelector { display: flex; gap: 6px; pointer-events: auto; }
+  .unit-btn { width: 52px; height: 52px; border-radius: 14px;
+    background: rgba(8, 16, 32, 0.82);
+    border: 2px solid rgba(120, 170, 255, 0.3);
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px;
+    cursor: pointer; font-family: inherit; color: #cfe1ff;
+    backdrop-filter: blur(8px); font-size: 22px; line-height: 1; }
+  .unit-btn small { font-size: 9px; font-weight: 700; opacity: 0.85; }
+  .unit-btn.active { background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    border-color: rgba(147, 197, 253, 0.8); color: #fff;
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.6); }
+
+  #rageBox { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+  #rageBtn { width: 68px; height: 68px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(239,68,68,0.35), rgba(8,16,32,0.9));
+    border: 3px solid rgba(239, 68, 68, 0.4);
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 0;
+    cursor: pointer; font-family: inherit; color: #fca5a5;
+    backdrop-filter: blur(8px); position: relative; overflow: hidden; }
+  #rageBtn .rageIcon { font-size: 26px; line-height: 1; }
+  #rageBtn .ragePct { font-size: 10px; font-weight: 900; margin-top: 2px; }
+  #rageBtn.ready { border-color: #fbbf24; color: #fff;
+    box-shadow: 0 0 30px rgba(251, 191, 36, 0.8);
+    animation: ragePulse 0.8s ease-in-out infinite; }
+  #rageBtn.active { border-color: #ef4444; color: #fff;
+    box-shadow: 0 0 40px rgba(239, 68, 68, 0.9); }
+  @keyframes ragePulse {
+    0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  #rageBar { position: absolute; bottom: 0; left: 0; height: 4px;
+    background: linear-gradient(90deg, #ef4444, #fbbf24); transition: width 0.15s; }
+
+  #hint { position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 16, 32, 0.85);
+    border: 1px solid rgba(120, 170, 255, 0.25);
+    border-radius: 14px; padding: 8px 18px;
+    color: #b9d0f0; font-size: 13px; text-align: center;
+    pointer-events: none; z-index: 4; transition: opacity .5s;
+    backdrop-filter: blur(8px); max-width: 92vw; opacity: 0; }
+
+  #overlay { position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, rgba(10,22,48,0.82), rgba(4,10,22,0.94));
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 12px; z-index: 10;
+    backdrop-filter: blur(8px); text-align: center;
+    padding: 20px; overflow-y: auto; }
+  #overlay.show { display: flex; }
+  #ovTitle { font-size: clamp(28px, 5.5vw, 48px); font-weight: 900;
+    background: linear-gradient(180deg, #ffffff, #93c5fd);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; letter-spacing: 1px;
+    text-shadow: 0 6px 30px rgba(59, 130, 246, 0.3); }
+  #ovText { color: #9fb8d8; font-size: clamp(13px, 2vw, 16px);
+    font-weight: 600; max-width: 90vw; }
+  #ovContent { display: flex; flex-direction: column; align-items: center;
+    gap: 10px; width: 100%; max-width: 780px; }
+
+  button { font-family: inherit; cursor: pointer;
+    transition: transform .12s, filter .12s; }
+  button:active { transform: scale(0.96); }
+  .btn-primary, .btn-secondary { border: none; border-radius: 14px;
+    color: #fff; font-weight: 800; padding: 13px 30px; font-size: 15px; }
+  .btn-primary { background: linear-gradient(180deg, #4f8ef7, #2563eb);
+    box-shadow: 0 10px 26px rgba(37, 99, 235, 0.45); }
+  .btn-secondary { background: linear-gradient(180deg, #3f4b60, #2a3446);
+    box-shadow: 0 8px 20px rgba(20, 30, 50, 0.5); }
+  .btn-big { font-size: 19px; padding: 16px 60px; border-radius: 18px; }
+  .btn-row { display: flex; gap: 10px; justify-content: center;
+    flex-wrap: wrap; margin-top: 4px; }
+
+  .level-grid {
+      max-height: min(58vh, 560px);
+      overflow-y: auto;
+      overscroll-behavior: contain; display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 9px; width: 100%; margin: 6px 0; }
+  .level-btn { border-radius: 14px; padding: 10px 6px;
+    color: #fff; border: 2px solid transparent;
+    font-size: 12px; font-weight: 700; text-align: center;
+    display: flex; flex-direction: column; gap: 2px; align-items: center; }
+  .level-num { font-size: 19px; font-weight: 900; }
+  .level-name { font-size: 11px; opacity: 0.9; }
+  .level-stars { font-size: 12px; letter-spacing: 1px;
+    color: #fbbf24; margin-top: 2px; }
+  .level-btn.locked { background: rgba(60, 70, 90, 0.55);
+    color: rgba(150,160,180,0.6); cursor: not-allowed;
+    border-color: rgba(100,110,130,0.25); filter: grayscale(0.7); }
+  .level-btn.unlocked { background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    border-color: rgba(147, 197, 253, 0.55);
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35); }
+  .level-btn.completed { background: linear-gradient(180deg, #10b981, #059669);
+    border-color: rgba(110, 231, 183, 0.6);
+    box-shadow: 0 8px 22px rgba(16, 185, 129, 0.35); }
+
+  .setting-row { display: flex; align-items: center;
+    justify-content: space-between; gap: 14px; width: 100%; max-width: 500px;
+    background: rgba(20, 32, 58, 0.6);
+    border: 1px solid rgba(120, 170, 255, 0.2);
+    border-radius: 14px; padding: 11px 15px; }
+  .setting-label { color: #cfe1ff; font-size: 14px; font-weight: 700; }
+  .setting-options { display: flex; gap: 6px; flex-wrap: wrap;
+    justify-content: flex-end; align-items: center; }
+  .option-btn { background: rgba(60, 80, 120, 0.5);
+    border: 2px solid rgba(120, 170, 255, 0.2);
+    border-radius: 10px; color: #cfe1ff;
+    padding: 7px 13px; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; gap: 5px; }
+  .option-btn.active { background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    border-color: rgba(147, 197, 253, 0.7); color: #fff; }
+  .option-btn.locked { opacity: 0.45; cursor: not-allowed; }
+  .skin-swatch { width: 14px; height: 14px; border-radius: 50%;
+    display: inline-block; border: 2px solid rgba(255,255,255,0.5); }
+  .slider { -webkit-appearance: none; appearance: none;
+    width: 130px; height: 6px; border-radius: 3px;
+    background: rgba(120, 170, 255, 0.2); outline: none; }
+  .slider::-webkit-slider-thumb { -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: linear-gradient(180deg, #60a5fa, #2563eb);
+    cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  .slider::-moz-range-thumb { width: 18px; height: 18px;
+    border-radius: 50%; background: #3b82f6; cursor: pointer; }
+
+  .ach-grid { display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px; width: 100%; margin: 4px 0; }
+  .ach-card { background: rgba(20, 32, 58, 0.6);
+    border: 1px solid rgba(120, 170, 255, 0.2);
+    border-radius: 12px; padding: 10px;
+    display: flex; align-items: center; gap: 10px; text-align: right; }
+  .ach-card.unlocked { border-color: rgba(251, 191, 36, 0.5);
+    background: linear-gradient(135deg, rgba(251,191,36,0.15), rgba(20,32,58,0.6)); }
+  .ach-icon { font-size: 26px; }
+  .ach-info { flex: 1; }
+  .ach-name { color: #fff; font-size: 13px; font-weight: 800; }
+  .ach-desc { color: #9fb8d8; font-size: 11px; margin-top: 2px; }
+
+  .stats-box { display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px; width: 100%; max-width: 500px; margin: 8px 0; }
+  .stat-item { background: rgba(20, 32, 58, 0.6);
+    border: 1px solid rgba(120, 170, 255, 0.2);
+    border-radius: 12px; padding: 10px; text-align: center; }
+  .stat-value { color: #7fb0ff; font-size: 22px; font-weight: 900; }
+  .stat-label { color: #9fb8d8; font-size: 11px; margin-top: 2px; }
+
+  .intro-card { background: rgba(20, 32, 58, 0.7);
+    border: 2px solid rgba(120, 170, 255, 0.3);
+    border-radius: 18px; padding: 18px 26px;
+    max-width: 500px; width: 100%; }
+  .intro-name { font-size: 26px; font-weight: 900;
+    color: #fff; margin-bottom: 4px; }
+  .intro-desc { font-size: 14px; color: #9fb8d8; margin-bottom: 12px; }
+  .intro-stats { display: flex; gap: 16px;
+    justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+  .intro-stat { text-align: center; }
+  .intro-stat .v { font-size: 22px; font-weight: 900; color: #7fb0ff; }
+  .intro-stat .l { font-size: 11px; color: #9fb8d8; }
+  .intro-stars { font-size: 24px; letter-spacing: 4px;
+    color: #fbbf24; margin: 6px 0; }
+
+  /* ===== PREMIUM VISUAL PASS ===== */
+  :root { color-scheme: dark; }
+  #overlay { isolation:isolate; background:linear-gradient(135deg,rgba(3,8,20,.48),rgba(4,10,25,.76));
+    backdrop-filter:blur(3px) saturate(1.25); }
+  #overlay::before { content:""; position:fixed; inset:-20%; z-index:-1; pointer-events:none;
+    background:radial-gradient(ellipse at 50% 42%,rgba(42,112,190,.22),transparent 42%),
+      radial-gradient(ellipse at 15% 80%,rgba(20,184,166,.13),transparent 35%),
+      radial-gradient(ellipse at 85% 20%,rgba(245,158,11,.12),transparent 32%);
+    animation:menuAurora 13s ease-in-out infinite alternate; }
+  #overlay::after { content:""; position:fixed; inset:14px; z-index:-1; pointer-events:none;
+    border:1px solid rgba(191,219,254,.12); border-radius:24px;
+    box-shadow:inset 0 0 70px rgba(30,64,110,.12),0 0 45px rgba(2,6,23,.25); }
+  @keyframes menuAurora { from{transform:translate3d(-2%,1%,0) scale(1);opacity:.65} to{transform:translate3d(2%,-1%,0) scale(1.08);opacity:1} }
+  #overlay.menu-mode { gap:13px; }
+  #overlay.menu-mode #ovTitle { font-size:clamp(38px,7vw,66px); line-height:1.12;
+    background:linear-gradient(180deg,#fff9df 0%,#fbd38d 35%,#d89b43 68%,#fff0bd 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 7px 18px rgba(245,158,11,.26)); letter-spacing:1.5px; }
+  #overlay.menu-mode #ovText { color:#d7e7fb; font-size:clamp(13px,2vw,17px); text-shadow:0 2px 12px #020617; }
+  #overlay.menu-mode #ovContent { max-width:560px; padding:clamp(18px,3vw,30px); border-radius:26px;
+    border:1px solid rgba(226,190,125,.32);
+    background:linear-gradient(145deg,rgba(13,26,48,.86),rgba(5,13,29,.84));
+    box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.09),0 0 35px rgba(59,130,246,.12);
+    position:relative; overflow:hidden; }
+  #overlay.menu-mode #ovContent::before { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.045) 45%,transparent 68%);
+    transform:translateX(-100%); animation:menuShine 7s ease-in-out infinite; }
+  @keyframes menuShine { 0%,60%{transform:translateX(-100%)} 82%,100%{transform:translateX(100%)} }
+  .menu-crest { width:76px;height:76px;display:grid;place-items:center;border-radius:23px;margin-bottom:2px;
+    font-size:39px;color:#ffe5a6;position:relative;z-index:1;
+    background:radial-gradient(circle at 35% 25%,#5277a7,#172b4b 62%,#0a1428);
+    border:1px solid rgba(255,221,160,.58);box-shadow:0 0 0 6px rgba(245,190,100,.07),0 12px 34px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.3);
+    animation:crestFloat 4s ease-in-out infinite; }
+  .menu-crest::after { content:"";position:absolute;inset:-8px;border:1px solid rgba(245,190,100,.18);border-radius:28px;transform:rotate(45deg); }
+  @keyframes crestFloat { 0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)} }
+  #overlay.menu-mode .btn-primary,#overlay.menu-mode .btn-secondary { position:relative;z-index:1;
+    border:1px solid rgba(255,255,255,.14); transition:transform .22s,filter .22s,box-shadow .22s; }
+  #overlay.menu-mode .btn-primary { background:linear-gradient(180deg,#f7c66d,#c17a25 55%,#8d4d18);
+    color:#201407;text-shadow:0 1px rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(190,112,30,.32),inset 0 1px rgba(255,255,255,.45); }
+  #overlay.menu-mode .btn-secondary { background:linear-gradient(180deg,rgba(58,83,117,.95),rgba(24,42,69,.98));
+    color:#e7f1ff;border-color:rgba(159,190,229,.22);box-shadow:0 8px 20px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08); }
+  #overlay.menu-mode button:hover { transform:translateY(-3px);filter:brightness(1.13); }
+  #overlay.menu-mode .btn-big { min-width:min(100%,310px);font-size:20px;letter-spacing:.3px;padding:17px 42px;border-radius:16px; }
+  #overlay.menu-mode .btn-row { gap:9px; }
+  #overlay.menu-mode .btn-row button { min-width:140px; }
+  #overlay.menu-mode #ovContent > div:last-child { padding:9px 18px;border-radius:999px;
+    background:rgba(7,17,34,.72);border:1px solid rgba(180,205,235,.13); }
+  .level-btn,.setting-row,.ach-card,.stat-item,.intro-card { backdrop-filter:blur(10px); }
+  .level-btn { transition:transform .18s,filter .18s,box-shadow .18s; }
+  .level-btn.unlocked:hover,.level-btn.completed:hover { transform:translateY(-3px) scale(1.025);filter:brightness(1.12); }
+  .icon-btn,.unit-btn,#rageBtn { box-shadow:0 8px 24px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.08); }
+  .unit-btn { transition:transform .18s,box-shadow .18s,border-color .18s; }
+  .unit-btn:hover { transform:translateY(-3px); }
+  @media (max-width:600px) {
+    #overlay.menu-mode { padding:14px; }
+    #overlay.menu-mode #ovContent { padding:18px 14px; }
+    #overlay.menu-mode .btn-row button { min-width:calc(50% - 8px);padding:11px 10px;font-size:13px; }
+    .menu-crest { width:64px;height:64px;font-size:33px; }
+  }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-left">
+    <div class="pill">🏰 <b id="score">0</b>/<span id="total">0</span></div>
+    <div class="pill">📜 <span id="levelName">—</span></div>
+    <div class="pill" id="statusPill">🛡️</div>
+  </div>
+  <div class="hud-right">
+    <button class="icon-btn" id="speedBtn" title="السرعة">1×</button>
+    <button class="icon-btn" id="pauseBtn" title="إيقاف">⏸</button>
+  </div>
+</div>
+
+<div id="bottomBar">
+  <div id="unitSelector">
+    <button class="unit-btn active" data-type="sword"><span>⚔</span><small>سياف</small></button>
+    <button class="unit-btn" data-type="spear"><span>🔱</span><small>رماحي</small></button>
+    <button class="unit-btn" data-type="knight"><span>🐎</span><small>فارس</small></button>
+  </div>
+  <div id="rageBox">
+    <button id="rageBtn">
+      <div class="rageIcon">🔥</div>
+      <div class="ragePct">0%</div>
+      <div id="rageBar" style="width:0%"></div>
+    </button>
+  </div>
+</div>
+
+<div id="hint"></div>
+
+<div id="overlay">
+  <h1 id="ovTitle"></h1>
+  <p id="ovText"></p>
+  <div id="ovContent"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ====================== ثوابت ====================== */
+  const W = 900, H = 620;
+  const CASTLE_HIT = 58;
+  const SOLDIER_CLASH_DIST = 18;
+  const RAGE_DURATION = 5;
+  const RAGE_BONUS = 1.5;
+
+  let DPR = 1, scale = 1, offsetX = 0, offsetY = 0, viewW = 0, viewH = 0;
+
+  /* ====================== سكنات ====================== */
+  const SKINS = [
+    { id:'blue',  name:{ar:'أزرق',en:'Blue'},     color:'#3b82f6', dark:'#1d4ed8', light:'#93c5fd', outline:'#1e3a8a', unlock:0 },
+    { id:'green', name:{ar:'أخضر',en:'Green'},    color:'#10b981', dark:'#059669', light:'#6ee7b7', outline:'#064e3b', unlock:2 },
+    { id:'purple',name:{ar:'بنفسجي',en:'Purple'}, color:'#8b5cf6', dark:'#7c3aed', light:'#c4b5fd', outline:'#4c1d95', unlock:5 },
+    { id:'gold',  name:{ar:'ذهبي',en:'Gold'},     color:'#f59e0b', dark:'#d97706', light:'#fcd34d', outline:'#78350f', unlock:9 },
+    { id:'diamond',name:{ar:'ماسي',en:'Diamond'}, color:'#06b6d4', dark:'#0891b2', light:'#67e8f9', outline:'#155e75', unlock:13 }
+  ];
+  const ENEMY_SKIN = { color:'#dc2626', dark:'#991b1b', light:'#fca5a5', outline:'#7f1d1d' };
+
+  /* ====================== أنواع الجنود ====================== */
+  const UNIT_TYPES = {
+    sword:  { name:{ar:'سياف',en:'Sword'},  icon:'⚔', color:'#fbbf24', beats:'spear' },
+    spear:  { name:{ar:'رماحي',en:'Spear'}, icon:'🔱', color:'#a855f7', beats:'knight' },
+    knight: { name:{ar:'فارس',en:'Knight'}, icon:'🐎', color:'#22d3ee', beats:'sword' }
+  };
+
+  function rpsMultiplier(attType, defType) {
+    if (UNIT_TYPES[attType].beats === defType) return 1.5;
+    if (UNIT_TYPES[defType].beats === attType) return 0.67;
+    return 1.0;
+  }
+
+  /* ====================== إنجازات ====================== */
+  const ACHIEVEMENTS = [
+    { id:'first_win', icon:'🥇', name:{ar:'أول انتصار',en:'First Win'}, desc:{ar:'فز بأول مرحلة',en:'Win your first level'} },
+    { id:'level5', icon:'🗺️', name:{ar:'مستكشف',en:'Explorer'}, desc:{ar:'أكمل 5 مراحل',en:'Complete 5 levels'} },
+    { id:'level10', icon:'🏆', name:{ar:'قائد محنك',en:'Veteran'}, desc:{ar:'أكمل 10 مراحل',en:'Complete 10 levels'} },
+    { id:'level15', icon:'👑', name:{ar:'القائد الأعظم',en:'Grand Master'}, desc:{ar:'أكمل 100 مرحلة',en:'Complete all 100 levels'} },
+    { id:'star5', icon:'⭐', name:{ar:'جامع النجوم',en:'Star Collector'}, desc:{ar:'3 نجوم في 5 مراحل',en:'3 stars on 5 levels'} },
+    { id:'fast_win', icon:'⚡', name:{ar:'سرعة البرق',en:'Lightning Fast'}, desc:{ar:'افز في أقل من 30ث',en:'Win under 30s'} },
+    { id:'rage_master', icon:'🔥', name:{ar:'سيد الغضب',en:'Rage Master'}, desc:{ar:'الغضب 10 مرات',en:'Use Rage 10 times'} },
+    { id:'capture20', icon:'⚔️', name:{ar:'فاتح القلاع',en:'Conqueror'}, desc:{ar:'احتلي 20 قلعة',en:'Capture 20 castles'} }
+  ];
+
+  /* ====================== اللغة ====================== */
+  const LANG = {
+    ar: {
+      title:'⚔️ حرب القلاع', subtitle:'قائد الجيوش — اسحب من قلعتك لقلعة العدو',
+      start:'▶ ابدأ اللعب', levels:'📜 المستويات', settings:'⚙️ الإعدادات',
+      achievements:'🏆 الإنجازات', levelSelect:'📜 اختر المستوى',
+      back:'↩ رجوع', langLabel:'اللغة', langAr:'العربية', langEn:'English',
+      soundLabel:'الصوت', sfxLabel:'المؤثرات', musicLabel:'الموسيقى',
+      skinsLabel:'السكن', autoSendLabel:'إرسال تلقائي',
+      youWin:'🎉 انتصرت!', youLose:'💀 خسرت',
+      winNext:'قلعة العدو سقطت!', winAll:'أكملت جميع المراحل!',
+      loseText:'سقطت كل قلاعك...', nextLevel:'المرحلة التالية',
+      retry:'🔄 إعادة', mainMenu:'🏠 القائمة الرئيسية',
+      pause:'⏸ إيقاف', resume:'▶ متابعة', restart:'🔄 إعادة',
+      hint:'اسحب من قلعتك إلى قلعة العدو ⚔️',
+      tutorial:'💡 اسحب من قلعتك الزرقاء إلى قلعة حمراء. جرّب تغيير نوع الجندي (⚔🔱🐎) لتفوز على العدو!',
+      statusCalm:'🛡️ مستقر', statusAttack:'⚔️ هجوم!',
+      locked:'🔒 مقفل', best:'أفضل نتيجة',
+      statsTime:'الوقت', statsCaps:'القلاع المحتلة',
+      statsLost:'الجنود الخسرانين', statsStars:'النجوم',
+      resetProgress:'🗑️ تصفير التقدم',
+      resetConfirm:'هل أنت متأكد؟ سيتم حذف كل التقدم!',
+      enemyCount:'قلاع العدو', startBtn:'▶ ابدأ',
+      rpsHint:'⚔ يهزم 🔱 — 🔱 يهزم 🐎 — 🐎 يهزم ⚔',
+      autoOn:'مفعل', autoOff:'مطفي', noProgress:'لا يوجد تقدم بعد',
+      troops:'جنود'
+    },
+    en: {
+      title:'⚔️ Castle War', subtitle:'Lord of Armies — Drag from your castle to enemy',
+      start:'▶ Start', levels:'📜 Levels', settings:'⚙️ Settings',
+      achievements:'🏆 Achievements', levelSelect:'📜 Select Level',
+      back:'↩ Back', langLabel:'Language', langAr:'العربية', langEn:'English',
+      soundLabel:'Sound', sfxLabel:'SFX', musicLabel:'Music',
+      skinsLabel:'Skin', autoSendLabel:'Auto-Send',
+      youWin:'🎉 Victory!', youLose:'💀 Defeat',
+      winNext:'Enemy castle fell!', winAll:'All levels complete!',
+      loseText:'All your castles fell...', nextLevel:'Next Level',
+      retry:'🔄 Retry', mainMenu:'🏠 Main Menu',
+      pause:'⏸ Paused', resume:'▶ Resume', restart:'🔄 Restart',
+      hint:'Drag from your castle to enemy ⚔️',
+      tutorial:'💡 Drag from your blue castle to a red one. Try changing unit type (⚔🔱🐎) to counter the enemy!',
+      statusCalm:'🛡️ Calm', statusAttack:'⚔️ Attack!',
+      locked:'🔒 Locked', best:'Best',
+      statsTime:'Time', statsCaps:'Castles Captured',
+      statsLost:'Soldiers Lost', statsStars:'Stars',
+      resetProgress:'🗑️ Reset Progress',
+      resetConfirm:'Are you sure? All progress will be deleted!',
+      enemyCount:'Enemy Castles', startBtn:'▶ Start',
+      rpsHint:'⚔ beats 🔱 — 🔱 beats 🐎 — 🐎 beats ⚔',
+      autoOn:'On', autoOff:'Off', noProgress:'No progress yet',
+      troops:'Troops'
+    }
+  };
+  function T(key) { return (LANG[STATE.lang] && LANG[STATE.lang][key]) || key; }
+  function L(obj) { return obj && (obj[STATE.lang] || obj.ar) || ''; }
+
+  /* ====================== المراحل ====================== */
+  const BASE_POS = [
+    {x:130,y:100},{x:450,y:90},{x:770,y:100},
+    {x:280,y:250},{x:620,y:250},{x:450,y:220},
+    {x:130,y:380},{x:770,y:380},{x:450,y:380}
+  ];
+
+  const THEMES = {
+    meadow:{ sky:['#16351f','#1e4d2b','#102616'], accent:'rgba(100,190,120,0.14)',
+      far:'rgba(12,40,22,0.5)', mid:'rgba(8,30,16,0.7)',
+      marks:[['tree',70,110,1],['tree',820,120,0.9],['tree',180,420,0.8],['rock',720,460,0.7],['tree',60,520,0.7]] },
+    autumn:{ sky:['#3a2818','#4a3320','#1f1610'], accent:'rgba(220,150,80,0.13)',
+      far:'rgba(40,28,16,0.5)', mid:'rgba(28,20,10,0.7)',
+      marks:[['dead_tree',90,150,1],['tree',810,100,1],['rock',700,420,1],['tree',160,480,0.9],['dead_tree',840,470,0.8]] },
+    snow:{ sky:['#4a5a6a','#5a6a7a','#2a3540'], accent:'rgba(180,210,240,0.14)',
+      far:'rgba(65,80,95,0.5)', mid:'rgba(45,58,72,0.7)',
+      marks:[['snowman',80,120,1],['pine',820,110,1],['pine',140,440,0.9],['snowman',760,460,0.9],['pine',60,530,0.8]] },
+    desert:{ sky:['#4a3a1a','#5a4520','#2a2010'], accent:'rgba(220,190,100,0.13)',
+      far:'rgba(80,60,25,0.5)', mid:'rgba(55,42,18,0.7)',
+      marks:[['pyramid',90,120,1],['pyramid',820,140,1.1],['rock',200,440,0.8],['palm',760,460,1],['rock',60,530,0.9]] },
+    night:{ sky:['#0a1830','#152038','#060a18'], accent:'rgba(120,160,255,0.14)',
+      far:'rgba(10,20,45,0.5)', mid:'rgba(6,12,28,0.7)',
+      marks:[['star',120,130,1],['star',760,90,1],['star',480,60,1],['star',240,300,0.7],['star',680,310,0.7],['tree',80,510,0.9]] },
+    swamp:{ sky:['#1a2a10','#253a18','#0a1208'], accent:'rgba(120,200,80,0.13)',
+      far:'rgba(28,45,20,0.5)', mid:'rgba(18,30,12,0.7)',
+      marks:[['dead_tree',80,120,1],['dead_tree',810,100,1.1],['mushroom',180,450,1],['mushroom',720,470,1],['dead_tree',60,530,0.9]] },
+    volcano:{ sky:['#2a0a0a','#3a1212','#150505'], accent:'rgba(255,100,50,0.16)',
+      far:'rgba(60,15,10,0.5)', mid:'rgba(40,10,8,0.7)',
+      marks:[['lava',100,150,1],['lava',800,130,1.1],['rock',180,430,0.9],['lava',700,470,1],['rock',60,530,0.8]] },
+    ice:{ sky:['#1a2a3a','#2a3a4a','#0a121a'], accent:'rgba(150,200,255,0.14)',
+      far:'rgba(35,55,80,0.5)', mid:'rgba(20,35,55,0.7)',
+      marks:[['crystal',90,130,1],['crystal',810,110,1.1],['crystal',180,440,0.9],['crystal',720,470,1],['crystal',60,530,0.8]] },
+    storm:{ sky:['#2a2a30','#3a3a40','#151518'], accent:'rgba(180,180,200,0.14)',
+      far:'rgba(55,55,62,0.5)', mid:'rgba(35,35,42,0.7)',
+      marks:[['rock',80,130,1.1],['rock',820,120,1],['cloud',180,60,1],['cloud',720,80,0.9],['rock',60,530,0.9]] },
+    hell:{ sky:['#1a0000','#2a0505','#0a0000'], accent:'rgba(255,50,50,0.18)',
+      far:'rgba(50,10,10,0.5)', mid:'rgba(35,5,5,0.7)',
+      marks:[['lava',100,140,1.1],['lava',800,120,1.2],['lava',180,440,1],['lava',720,470,1.1],['lava',60,530,0.9]] },
+    ruins:{ sky:['#2a2018','#3a2a20','#15100a'], accent:'rgba(200,160,100,0.13)',
+      far:'rgba(55,42,28,0.5)', mid:'rgba(35,26,18,0.7)',
+      marks:[['pyramid',90,120,0.9],['rock',820,130,1],['rock',180,440,0.9],['pyramid',740,470,0.9],['rock',60,530,0.8]] },
+    dark_forest:{ sky:['#0a1a0a','#0f2410','#030803'], accent:'rgba(80,150,80,0.10)',
+      far:'rgba(15,35,15,0.5)', mid:'rgba(8,22,8,0.7)',
+      marks:[['pine',80,120,1.1],['pine',820,100,1.2],['pine',180,450,1],['pine',720,470,1.1],['pine',60,530,0.9]] },
+    crystals:{ sky:['#1a0a2a','#2a103a','#0a0410'], accent:'rgba(180,100,255,0.15)',
+      far:'rgba(45,20,65,0.5)', mid:'rgba(28,12,42,0.7)',
+      marks:[['crystal',90,130,1.2],['crystal',820,120,1.3],['crystal',180,440,1],['crystal',720,470,1.2],['crystal',60,530,1]] },
+    islands:{ sky:['#1a3a5a','#2a4a6a','#0a1a2a'], accent:'rgba(150,220,255,0.14)',
+      far:'rgba(35,65,95,0.5)', mid:'rgba(20,42,68,0.7)',
+      marks:[['cloud',90,150,1.1],['cloud',800,130,1.2],['cloud',180,420,1],['cloud',720,460,1.1],['cloud',60,530,0.9]] },
+    cosmic:{ sky:['#1a0a2a','#3a1a5a','#0a0415'], accent:'rgba(255,150,255,0.16)',
+      far:'rgba(45,20,70,0.5)', mid:'rgba(28,10,48,0.7)',
+      marks:[['star',80,120,1.2],['star',820,100,1.3],['star',180,430,1],['star',720,470,1.2],['star',60,530,1.1],['star',480,60,1.3]] }
+  };
+
+  function makeLevel(name, themeKey, enemyCount, playerTroops, enemyTroops, enemyMax, enemyProdMs, aiInterval, aiThreshold, aiSendFraction, aiMultiAttack, enemyTypes) {
+    const types = enemyTypes || [];
+    return {
+      name, themeKey, theme: THEMES[themeKey],
+      enemyCount, playerTroops, enemyTroops, enemyMax, enemyProdMs,
+      aiInterval, aiThreshold, aiSendFraction, aiMultiAttack,
+      enemyTypes: BASE_POS.slice(0, enemyCount).map((_, i) => types[i % types.length] || 'sword')
+    };
+  }
+
+  const LEVELS = [
+    makeLevel({ar:'المرج الأخضر',en:'Green Meadow'}, 'meadow', 3, 30, 8, 24, 1200, 8, 20, 0.60, 1, ['sword']),
+    makeLevel({ar:'سهول الخريف',en:'Autumn Plains'}, 'autumn', 4, 32, 9, 26, 1150, 7.5, 19, 0.62, 1, ['sword','spear']),
+    makeLevel({ar:'حقول الثلج',en:'Snowy Fields'}, 'snow', 4, 34, 10, 28, 1100, 7, 19, 0.63, 1, ['sword','spear','sword']),
+    makeLevel({ar:'الكثبان الرملية',en:'Sand Dunes'}, 'desert', 5, 36, 11, 30, 1050, 6.5, 18, 0.64, 1, ['sword','spear','knight']),
+    makeLevel({ar:'ليل النجوم',en:'Starry Night'}, 'night', 5, 38, 12, 31, 1000, 6, 18, 0.65, 1, ['spear','knight','sword']),
+    makeLevel({ar:'المستنقع المظلم',en:'Dark Swamp'}, 'swamp', 6, 40, 13, 32, 980, 5.5, 17, 0.66, 1, ['sword','knight','spear']),
+    makeLevel({ar:'أرض البركان',en:'Volcano Land'}, 'volcano', 6, 41, 14, 33, 950, 5.2, 17, 0.67, 2, ['spear','sword','knight']),
+    makeLevel({ar:'أنهار الجليد',en:'Ice Rivers'}, 'ice', 7, 43, 15, 34, 920, 5, 16, 0.68, 2, ['knight','spear','sword']),
+    makeLevel({ar:'جبال العاصفة',en:'Storm Mountains'}, 'storm', 7, 44, 16, 35, 900, 4.8, 16, 0.68, 2, ['sword','knight','spear']),
+    makeLevel({ar:'قلعة الجحيم',en:'Hell Fortress'}, 'hell', 8, 46, 17, 36, 880, 4.5, 15, 0.69, 2, ['knight','sword','spear']),
+    makeLevel({ar:'الأطلال القديمة',en:'Ancient Ruins'}, 'ruins', 8, 47, 18, 37, 860, 4.3, 15, 0.70, 2, ['spear','knight','sword']),
+    makeLevel({ar:'الغابة المظلمة',en:'Dark Forest'}, 'dark_forest', 9, 48, 19, 38, 840, 4.2, 14, 0.70, 2, ['sword','spear','knight']),
+    makeLevel({ar:'كهوف الكريستال',en:'Crystal Caves'}, 'crystals', 9, 49, 20, 39, 820, 4, 14, 0.71, 3, ['knight','spear','sword']),
+    makeLevel({ar:'الجزر الطائرة',en:'Floating Islands'}, 'islands', 9, 50, 21, 40, 800, 3.8, 13, 0.72, 3, ['spear','sword','knight']),
+    makeLevel({ar:'ساحة الكون',en:'Cosmic Arena'}, 'cosmic', 9, 52, 22, 42, 780, 3.5, 13, 0.73, 3, ['knight','sword','spear'])
+  ];
+
+  const LEVEL_THEME_KEYS = Object.keys(THEMES);
+  for (let stage = LEVELS.length + 1; stage <= 100; stage++) {
+    const difficulty = stage - 15;
+    const themeKey = LEVEL_THEME_KEYS[(stage - 1) % LEVEL_THEME_KEYS.length];
+    const enemyCount = Math.min(8, 5 + Math.floor(stage / 15));
+    const playerTroops = Math.min(88, 44 + Math.floor(difficulty * 0.42));
+    const enemyTroops = Math.min(72, 13 + Math.floor(difficulty * 0.62));
+    const enemyMax = Math.min(105, 34 + Math.floor(difficulty * 0.82));
+    const enemyProdMs = Math.max(420, 920 - difficulty * 7);
+    const aiInterval = Math.max(1.9, 5.2 - difficulty * 0.035);
+    const aiThreshold = Math.min(38, 15 + Math.floor(difficulty * 0.25));
+    const aiSendFraction = Math.min(0.84, 0.66 + difficulty * 0.0018);
+    const aiMultiAttack = Math.min(4, 1 + Math.floor(difficulty / 24));
+    const enemyTypes = stage % 3 === 0
+      ? ['knight','spear','sword']
+      : stage % 3 === 1 ? ['spear','knight','sword'] : ['knight','sword','spear'];
+    LEVELS.push(makeLevel(
+      { ar:`حصون التحدي ${stage}`, en:`Challenge Forts ${stage}` },
+      themeKey, enemyCount, playerTroops, enemyTroops, enemyMax,
+      enemyProdMs, aiInterval, aiThreshold, aiSendFraction, aiMultiAttack, enemyTypes
+    ));
+  }
+
+  /* ====================== الحالة ====================== */
+  const STATE = {
+    screen:'menu', levelIndex:0, lang:'ar', sound:true,
+    sfxVol:0.7, musicVol:0.3, skin:0, autoSend:false,
+    completed:{}, achievements:[], rageUses:0, totalCaptures:0
+  };
+
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem('castleWar_v3') || '{}');
+      if (s.lang === 'ar' || s.lang === 'en') STATE.lang = s.lang;
+      if (typeof s.sound === 'boolean') STATE.sound = s.sound;
+      if (typeof s.sfxVol === 'number') STATE.sfxVol = s.sfxVol;
+      if (typeof s.musicVol === 'number') STATE.musicVol = s.musicVol;
+      if (typeof s.skin === 'number' && s.skin >= 0 && s.skin < SKINS.length) STATE.skin = s.skin;
+      if (typeof s.autoSend === 'boolean') STATE.autoSend = s.autoSend;
+      if (s.completed && typeof s.completed === 'object') STATE.completed = s.completed;
+      if (Array.isArray(s.achievements)) STATE.achievements = s.achievements;
+      if (typeof s.rageUses === 'number') STATE.rageUses = s.rageUses;
+      if (typeof s.totalCaptures === 'number') STATE.totalCaptures = s.totalCaptures;
+    } catch (e) {}
+  }
+  function saveState() {
+    try { localStorage.setItem('castleWar_v3', JSON.stringify(STATE)); } catch (e) {}
+  }
+  function completedCount() { return Object.keys(STATE.completed).length; }
+  function isLevelUnlocked(i) { return i === 0 || STATE.completed[i - 1] !== undefined; }
+  function highestUnlocked() { let h = 0; for (let i = 0; i < LEVELS.length; i++) if (isLevelUnlocked(i)) h = i; return h; }
+  function isSkinUnlocked(i) { return completedCount() >= SKINS[i].unlock; }
+  function unlockAchievement(id) { if (!STATE.achievements.includes(id)) { STATE.achievements.push(id); saveState(); } }
+
+  /* ====================== الصوت ====================== */
+  let audioCtx = null, sfxGain = null, musicGain = null, musicPlaying = false;
+
+  function initAudio() {
+    if (!audioCtx) {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        sfxGain = audioCtx.createGain();
+        musicGain = audioCtx.createGain();
+        sfxGain.connect(audioCtx.destination);
+        musicGain.connect(audioCtx.destination);
+        sfxGain.gain.value = STATE.sfxVol;
+        musicGain.gain.value = STATE.musicVol;
+      } catch (e) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function updateAudioGains() {
+    if (sfxGain) sfxGain.gain.value = STATE.sfxVol;
+    if (musicGain) musicGain.gain.value = STATE.musicVol;
+  }
+  function playSound(type) {
+    if (!STATE.sound || STATE.sfxVol <= 0) return;
+    initAudio();
+    if (!audioCtx || !sfxGain) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(sfxGain);
+    switch (type) {
+      case 'click': osc.type = 'sine'; osc.frequency.setValueAtTime(700, t);
+        gain.gain.setValueAtTime(0.10, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.start(t); osc.stop(t + 0.1); break;
+      case 'attack': osc.type = 'square'; osc.frequency.setValueAtTime(440, t);
+        osc.frequency.exponentialRampToValueAtTime(220, t + 0.15);
+        gain.gain.setValueAtTime(0.10, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.start(t); osc.stop(t + 0.25); break;
+      case 'hit': osc.type = 'sawtooth'; osc.frequency.setValueAtTime(140, t);
+        gain.gain.setValueAtTime(0.12, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        osc.start(t); osc.stop(t + 0.14); break;
+      case 'capture': osc.type = 'triangle';
+        [523,659,784].forEach((f,i) => osc.frequency.setValueAtTime(f, t + i*0.09));
+        gain.gain.setValueAtTime(0.18, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        osc.start(t); osc.stop(t + 0.45); break;
+      case 'victory': osc.type = 'triangle';
+        [523,659,784,1047].forEach((f,i) => osc.frequency.setValueAtTime(f, t + i*0.1));
+        gain.gain.setValueAtTime(0.22, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+        osc.start(t); osc.stop(t + 0.95); break;
+      case 'defeat': osc.type = 'sawtooth'; osc.frequency.setValueAtTime(400, t);
+        osc.frequency.exponentialRampToValueAtTime(90, t + 0.65);
+        gain.gain.setValueAtTime(0.20, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+        osc.start(t); osc.stop(t + 0.95); break;
+      case 'rage': osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, t);
+        osc.frequency.exponentialRampToValueAtTime(600, t + 0.35);
+        gain.gain.setValueAtTime(0.20, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        osc.start(t); osc.stop(t + 0.5); break;
+    }
+  }
+  function startMusic() {
+    if (!STATE.sound || STATE.musicVol <= 0 || musicPlaying) return;
+    initAudio();
+    if (!audioCtx || !musicGain) return;
+    musicPlaying = true;
+    const notes = [220, 261.63, 293.66, 329.63, 392, 329.63, 293.66, 261.63];
+    let idx = 0;
+    const playNote = () => {
+      if (!musicPlaying || !audioCtx || !musicGain) return;
+      if (STATE.musicVol > 0) {
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.connect(g); g.connect(musicGain);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[idx % notes.length], t);
+        g.gain.setValueAtTime(0.15, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        osc.start(t); osc.stop(t + 0.45);
+        idx++;
+      }
+      setTimeout(playNote, 480);
+    };
+    playNote();
+  }
+
+  /* ====================== إعداد الشاشة ====================== */
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth; viewH = window.innerHeight;
+    canvas.width = Math.floor(viewW * DPR);
+    canvas.height = Math.floor(viewH * DPR);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+    scale = Math.min(viewW / W, viewH / H);
+    offsetX = (viewW - W * scale) / 2;
+    offsetY = (viewH - H * scale) / 2;
+  }
+  function toLogical(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left - offsetX) / scale, y: (cy - r.top - offsetY) / scale };
+  }
+
+  /* ====================== أدوات ====================== */
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  /* ====================== حالة اللعبة ====================== */
+  let castles = [], waves = [], particles = [], damageNums = [];
+  let dustTrail = [], stars = [];
+  let gameOver = null, aiTimer = 0, dragging = null, lastStatus = '';
+  let paused = false, speed = 1, shake = 0, shakeX = 0, shakeY = 0;
+  let gameStartTime = 0, troopsSent = 0, troopsLost = 0, castlesCaptured = 0, castlesLost = 0;
+  let playerUnitType = 'sword', rageMeter = 0, rageActive = false, rageTimer = 0;
+  let showTutorial = false;
+
+  function makeCastle(x, y, owner, troops, maxTroops, prodMs, unitType) {
+    return {
+      x, y, owner, troops, maxTroops, prodMs, unitType: unitType || 'sword',
+      prodTimer: Math.random() * prodMs, hitFlash: 0,
+      torchPhase: Math.random() * Math.PI * 2,
+      smokeTimer: Math.random() * 2,
+      feedbackCooldown: 0
+    };
+  }
+
+  /* ====================== الخلفية ====================== */
+  function drawParallaxLayer(yBase, amplitude, color, seed) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, yBase);
+    for (let x = 0; x <= W; x += 30) {
+      const y = yBase + Math.sin((x + seed) * 0.008) * amplitude +
+                Math.sin((x + seed) * 0.015) * amplitude * 0.5;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawBackground(time) {
+    const ground = ctx.createLinearGradient(0, 0, W, H);
+    ground.addColorStop(0, '#557d42');
+    ground.addColorStop(.48, '#416b39');
+    ground.addColorStop(1, '#294d32');
+    ctx.fillStyle = ground; ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 95; i++) {
+      const x = (i * 137.5 + 29) % W, y = (i * 83.7 + 17) % H;
+      const r = 12 + (i % 5) * 5;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(174,190,105,.075)' : 'rgba(12,37,24,.075)';
+      ctx.beginPath(); ctx.ellipse(x, y, r * 1.6, r, (i % 7) * .3, 0, Math.PI*2); ctx.fill();
+    }
+
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(35,43,29,.32)'; ctx.lineWidth = 78;
+    ctx.beginPath(); ctx.moveTo(450, 585); ctx.bezierCurveTo(340, 455, 570, 330, 450, 35); ctx.stroke();
+    ctx.strokeStyle = '#9b8759'; ctx.lineWidth = 66;
+    ctx.beginPath(); ctx.moveTo(450, 585); ctx.bezierCurveTo(340, 455, 570, 330, 450, 35); ctx.stroke();
+    ctx.strokeStyle = 'rgba(218,197,139,.22)'; ctx.lineWidth = 3; ctx.setLineDash([13,18]);
+    ctx.beginPath(); ctx.moveTo(450, 585); ctx.bezierCurveTo(340, 455, 570, 330, 450, 35); ctx.stroke();
+    ctx.restore();
+
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 211 + 73) % W, y = (i * 149 + 91) % H;
+      ctx.fillStyle = 'rgba(18,43,28,.22)';
+      ctx.beginPath(); ctx.ellipse(x+3,y+6,25,13,.15,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = i % 2 ? '#668b4a' : '#789653';
+      ctx.beginPath(); ctx.ellipse(x,y,24,11,.15,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle = 'rgba(205,220,142,.18)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x-3,y-2,13,3.5,5.5); ctx.stroke();
+    }
+
+    for (let i = 0; i < 22; i++) {
+      const x = (i * 173 + 34) % W, y = (i * 127 + 47) % H;
+      if (Math.abs(x-450) < 95) continue;
+      const r = 10 + (i % 4) * 2;
+      ctx.fillStyle = 'rgba(8,22,14,.34)';
+      ctx.beginPath(); ctx.ellipse(x+6,y+8,r*1.35,r*.9,.2,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = i%2 ? '#244d2d' : '#315f35';
+      ctx.beginPath(); ctx.arc(x,y,r*1.35,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#588746';
+      ctx.beginPath(); ctx.arc(x-3,y-4,r*.78,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = 'rgba(190,220,132,.22)';
+      ctx.beginPath(); ctx.arc(x-5,y-6,r*.35,0,Math.PI*2); ctx.fill();
+    }
+
+    for (let i = 0; i < 34; i++) {
+      const x = (i * 97 + 51) % W, y = (i * 191 + 23) % H;
+      ctx.fillStyle = 'rgba(16,27,20,.25)';
+      ctx.beginPath(); ctx.ellipse(x+2,y+4,7,4,.3,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#858b70';
+      ctx.beginPath(); ctx.ellipse(x,y,6,3,.3,0,Math.PI*2); ctx.fill();
+    }
+
+    const edge = ctx.createRadialGradient(W/2,H/2,180,W/2,H/2,570);
+    edge.addColorStop(0,'rgba(0,0,0,0)'); edge.addColorStop(1,'rgba(5,16,12,.42)');
+    ctx.fillStyle=edge; ctx.fillRect(0,0,W,H);
+  }
+
+  /* ====================== خلفية القائمة ====================== */
+  function initMenuStars() {
+    stars = [];
+    for (let i = 0; i < 90; i++) {
+      stars.push({
+        x: Math.random() * W, y: Math.random() * H * 0.75,
+        r: 0.5 + Math.random() * 1.6,
+        tw: Math.random() * Math.PI * 2,
+        sp: 0.4 + Math.random() * 1.6
+      });
+    }
+  }
+  if (!stars.length) initMenuStars();
+
+  function drawMenuBackground(time = performance.now() / 1000) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a1428');
+    g.addColorStop(0.5, '#16264a');
+    g.addColorStop(1, '#0a1020');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    for (const s of stars) {
+      ctx.globalAlpha = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(time * s.sp + s.tw));
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const grad = ctx.createRadialGradient(W*0.82, H*0.18, 10, W*0.82, H*0.18, 110);
+    grad.addColorStop(0, 'rgba(255, 250, 220, 0.35)');
+    grad.addColorStop(1, 'rgba(255, 250, 220, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(W*0.82, H*0.18, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 250, 220, 0.92)';
+    ctx.beginPath(); ctx.arc(W*0.82, H*0.18, 42, 0, Math.PI * 2); ctx.fill();
+
+    drawParallaxLayer(H * 0.72, 28, 'rgba(15, 25, 45, 0.75)', 0);
+    drawParallaxLayer(H * 0.82, 20, 'rgba(8, 15, 30, 0.9)', 200);
+
+    const haze = ctx.createRadialGradient(W*.5,H*.78,10,W*.5,H*.78,430);
+    haze.addColorStop(0,'rgba(56,112,165,.20)'); haze.addColorStop(1,'rgba(8,18,38,0)');
+    ctx.fillStyle=haze; ctx.fillRect(0,0,W,H);
+
+    ctx.fillStyle = 'rgba(5, 12, 25, 0.92)';
+    drawSilhouette(W*0.12, H*0.74, 1.0);
+    drawSilhouette(W*0.88, H*0.72, 0.9);
+    drawSilhouette(W*0.5, H*0.82, 1.4);
+
+    for (const side of [-1,1]) {
+      const fx = side < 0 ? W*.12 : W*.88, fy = H*.74-62;
+      const flutter = Math.sin(time*2.4+side)*5;
+      ctx.save(); ctx.strokeStyle='rgba(177,202,230,.65)'; ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx,fy-42);ctx.stroke();
+      ctx.fillStyle=side<0?'rgba(62,139,226,.9)':'rgba(205,76,67,.9)';
+      ctx.beginPath();ctx.moveTo(fx,fy-42);ctx.quadraticCurveTo(fx+side*18,fy-40+flutter,fx+side*34,fy-34+flutter);ctx.lineTo(fx,fy-23);ctx.closePath();ctx.fill();ctx.restore();
+    }
+  }
+  function drawSilhouette(cx, cy, sc) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+    ctx.fillRect(-40, -30, 80, 60);
+    ctx.fillRect(-52, -45, 18, 75);
+    ctx.fillRect(34, -45, 18, 75);
+    ctx.fillRect(-14, -60, 28, 90);
+    ctx.fillRect(-52, -60, 2, 18);
+    ctx.fillRect(52, -60, 2, 18);
+    ctx.fillRect(0, -80, 2, 22);
+    ctx.restore();
+  }
+
+  /* ====================== رسم القلعة ====================== */
+  function drawCastle(c, time) {
+    const isPlayer = c.owner === 'player';
+    const skin = isPlayer ? SKINS[STATE.skin] : ENEMY_SKIN;
+    const col = skin.color, colDark = skin.dark, colLight = skin.light;
+    const pulse = .5 + .5 * Math.sin(time * 2 + c.x * .02);
+    const auraColor = isPlayer ? '59,130,246' : '239,68,68';
+
+    ctx.save();
+    const aura = ctx.createRadialGradient(c.x,c.y,8,c.x,c.y,88);
+    aura.addColorStop(0,`rgba(${auraColor},${.12 + pulse*.06})`);
+    aura.addColorStop(1,`rgba(${auraColor},0)`);
+    ctx.fillStyle=aura; ctx.beginPath(); ctx.arc(c.x,c.y,88,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=`rgba(${auraColor},${.22 + pulse*.12})`;
+    ctx.lineWidth=2; ctx.setLineDash([6,7]); ctx.lineDashOffset=-time*8;
+    ctx.beginPath(); ctx.ellipse(c.x,c.y+5, 58, 37, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(c.x,c.y);
+    const hit = c.hitFlash > 0 ? 1 + .055*Math.sin(c.hitFlash*Math.PI*3) : 1;
+    ctx.scale(hit,hit);
+
+    ctx.fillStyle='rgba(5,15,12,.42)';
+    ctx.beginPath(); ctx.ellipse(7,17,59,39,.08,0,Math.PI*2); ctx.fill();
+
+    const top = (x,y,w,h,fill,side) => {
+      ctx.fillStyle=side;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+w,y); ctx.lineTo(x+w+7,y+h+8); ctx.lineTo(x+7,y+h+8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=fill; ctx.fillRect(x,y,w,h);
+      ctx.strokeStyle='rgba(255,255,255,.22)'; ctx.lineWidth=1.5; ctx.strokeRect(x+1,y+1,w-2,h-2);
+    };
+    top(-47,-31,94,62,col,colDark);
+
+    ctx.fillStyle='rgba(22,35,31,.34)';
+    ctx.fillRect(-34,-20,68,40);
+    ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.lineWidth=2;
+    ctx.strokeRect(-34,-20,68,40);
+
+    const towerTop = (x,y) => {
+      ctx.fillStyle=colDark; ctx.beginPath(); ctx.ellipse(x+4,y+7,14,12,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(x,y,13,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle=colLight; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.22)'; ctx.beginPath(); ctx.arc(x-4,y-4,5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=colDark; ctx.fillRect(x-3,y-3,6,6);
+    };
+    towerTop(-39,-24); towerTop(39,-24); towerTop(-39,24); towerTop(39,24);
+
+    ctx.fillStyle=colDark;
+    ctx.beginPath(); ctx.moveTo(-22,-15); ctx.lineTo(22,-15); ctx.lineTo(26,20); ctx.lineTo(-18,20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(-24,-19); ctx.lineTo(17,-24); ctx.lineTo(25,13); ctx.lineTo(-17,19); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle=colLight; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='rgba(255,235,164,.9)';
+    ctx.beginPath(); ctx.arc(0,-3,4+Math.sin(time*3+c.x)*.7,0,Math.PI*2); ctx.fill();
+
+    // بوابة القلعة
+    ctx.fillStyle='#241c16'; ctx.fillRect(-12,18,24,13);
+    ctx.fillStyle='rgba(255,220,140,.65)'; ctx.fillRect(-3,21,6,8);
+
+    const wave=Math.sin(time*3+c.x*.02)*3;
+    ctx.strokeStyle='#3a3028'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(0,-24); ctx.lineTo(0,-57); ctx.stroke();
+    ctx.fillStyle=colLight;
+    ctx.beginPath(); ctx.moveTo(1,-56); ctx.quadraticCurveTo(15,-54+wave,25,-48+wave); ctx.lineTo(1,-42); ctx.closePath(); ctx.fill();
+
+    if (c.hitFlash > 0) {
+      ctx.fillStyle=`rgba(255,255,255,${Math.min(.45,c.hitFlash*.4)})`;
+      ctx.beginPath(); ctx.ellipse(0,0,48,34,0,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+    drawBadge(c);
+    if (c.owner === 'enemy') drawUnitTypeBadge(c);
+    if (c.owner === 'enemy') drawEnemyIntent(c);
+  }
+
+  function updateCastleSmoke(c, dt) {
+    c.smokeTimer -= dt;
+    if (c.smokeTimer <= 0) {
+      c.smokeTimer = 0.6 + Math.random() * 0.8;
+      particles.push({
+        x: c.x + (Math.random() - 0.5) * 6,
+        y: c.y - 70,
+        vx: (Math.random() - 0.5) * 8,
+        vy: -18 - Math.random() * 12,
+        life: 2.2,
+        r: 3 + Math.random() * 3,
+        color: 'rgba(80, 80, 90, 0.35)',
+        smoke: true
+      });
+    }
+  }
+
+  function drawBadge(c) {
+    const label = String(Math.max(0, Math.ceil(c.troops)));
+    ctx.save();
+    ctx.font = 'bold 21px Cairo, system-ui, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const w = Math.max(46, tw + 28), h = 34;
+    const x = c.x - w/2, y = c.y + 44;
+    const grad = ctx.createLinearGradient(x, y, x, y + h);
+    const skin = c.owner === 'player' ? SKINS[STATE.skin] : ENEMY_SKIN;
+    grad.addColorStop(0, skin.color);
+    grad.addColorStop(1, skin.dark);
+    ctx.fillStyle = grad;
+    roundRect(x, y, w, h, h/2); ctx.fill();
+    ctx.strokeStyle = skin.light; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    roundRect(x + 3, y + 3, w - 6, h * 0.4, h * 0.2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 21px Cairo, system-ui, sans-serif';
+    ctx.fillText(label, c.x, y + h/2 + 1);
+    ctx.restore();
+  }
+
+  function drawUnitTypeBadge(c) {
+    const type = UNIT_TYPES[c.unitType];
+    ctx.save();
+    ctx.translate(c.x, c.y - 100);
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);
+    grad.addColorStop(0, 'rgba(20, 30, 50, 0.95)');
+    grad.addColorStop(1, 'rgba(8, 16, 32, 0.85)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = type.color; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = 'bold 14px Cairo, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = type.color;
+    ctx.fillText(type.icon, 0, 1);
+    ctx.restore();
+  }
+
+  function drawEnemyIntent(c) {
+    const lvl = LEVELS[STATE.levelIndex];
+    if (!lvl) return;
+    if (c.troops >= lvl.aiThreshold * 0.85) {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 200);
+      ctx.save();
+      ctx.translate(c.x, c.y - 120);
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = 'rgba(251, 191, 36, ' + (0.4 + 0.5 * pulse) + ')';
+      ctx.beginPath();
+      ctx.moveTo(0, -8); ctx.lineTo(-6, 2); ctx.lineTo(6, 2);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /* ====================== رسم الجندي (بأنميشن مشي) ====================== */
+  function drawSoldier(x, y, isPlayer, time, seed, unitType, walking) {
+    const skin = isPlayer ? SKINS[STATE.skin] : ENEMY_SKIN;
+    const bodyCol = skin.color, helmetCol = skin.light, outline = skin.outline;
+    const type = UNIT_TYPES[unitType || 'sword'];
+    const inRage = isPlayer && rageActive;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.86, 0.86);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    ctx.beginPath(); ctx.ellipse(0, 7, 6, 2.5, 0, 0, Math.PI*2); ctx.fill();
+
+    const walkCycle = walking ? Math.sin(time * 9 + seed * 1.3) : 0;
+    const bob = walking ? Math.abs(Math.sin(time * 9 + seed * 1.3)) * 1.5 : Math.sin(time * 6 + seed) * 0.5;
+    ctx.translate(0, -bob);
+
+    if (inRage) {
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 10;
+    }
+
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    const legSpread = walking ? walkCycle * 2 : 0;
+    ctx.beginPath();
+    ctx.moveTo(-3, 3); ctx.lineTo(-3 + legSpread, 8);
+    ctx.moveTo(3, 3); ctx.lineTo(3 - legSpread, 8);
+    ctx.stroke();
+
+    ctx.fillStyle = bodyCol;
+    roundRect(-5, -5, 10, 9, 3); ctx.fill();
+    ctx.strokeStyle = outline; ctx.lineWidth = 1.2; ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    roundRect(-4, -4, 4, 5, 2); ctx.fill();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(0, -10, 4, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = outline; ctx.lineWidth = 1; ctx.stroke();
+
+    ctx.fillStyle = helmetCol;
+    ctx.beginPath(); ctx.arc(0, -11, 4, Math.PI, 0); ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = outline;
+    ctx.beginPath();
+    ctx.arc(-1.5, -10, 0.8, 0, Math.PI*2);
+    ctx.arc(1.5, -10, 0.8, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.strokeStyle = outline; ctx.lineWidth = 2;
+    if (unitType === 'spear') {
+      ctx.beginPath(); ctx.moveTo(7, -3); ctx.lineTo(9, -15); ctx.stroke();
+      ctx.fillStyle = type.color;
+      ctx.beginPath();
+      ctx.moveTo(9, -15); ctx.lineTo(11, -12); ctx.lineTo(9, -10); ctx.lineTo(7, -12);
+      ctx.closePath(); ctx.fill();
+    } else if (unitType === 'knight') {
+      ctx.beginPath(); ctx.moveTo(6, -3); ctx.lineTo(8, -13); ctx.stroke();
+      ctx.fillStyle = type.color;
+      ctx.beginPath(); ctx.arc(8, -13, 3, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = type.color;
+      ctx.beginPath(); ctx.arc(-6, -6, 3, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = outline; ctx.lineWidth = 1; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(6, -2); ctx.lineTo(8, -12); ctx.stroke();
+      ctx.fillStyle = type.color;
+      ctx.fillRect(5, -3, 4, 2);
+    }
+
+    ctx.restore();
+  }
+
+  /* ====================== تحديث الغبار ====================== */
+  function spawnDust(x, y) {
+    dustTrail.push({
+      x: x + (Math.random() - 0.5) * 8,
+      y: y + 5 + Math.random() * 2,
+      vx: (Math.random() - 0.5) * 12,
+      vy: -8 - Math.random() * 8,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7,
+      r: 2 + Math.random() * 1.8
+    });
+  }
+  function updateDust(dt) {
+    for (let i = dustTrail.length - 1; i >= 0; i--) {
+      const d = dustTrail[i];
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vy += 18 * dt;
+      d.life -= dt;
+      if (d.life <= 0) dustTrail.splice(i, 1);
+    }
+  }
+  function drawDust() {
+    for (const d of dustTrail) {
+      const a = (d.life / d.maxLife) * 0.32;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#c9b89a';
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ====================== نظام خروج الجنود والمعارك الحية ====================== */
+  function sendTroops(from, to, count) {
+    count = Math.floor(count);
+    if (count <= 0) return;
+    if (count > from.troops) count = Math.floor(from.troops);
+    if (count <= 0) return;
+    from.troops -= count;
+    if (from.owner === 'player') troopsSent += count;
+
+    // نقطة البوابة الأمامية للقلعة المرسلة والقلعة المستهدفة
+    const doorX = from.x, doorY = from.y + 22;
+    const targetX = to.x, targetY = to.y + 18;
+    const dx = targetX - doorX, dy = targetY - doorY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const dirX = dx / dist, dirY = dy / dist;
+
+    // تشكيل من 3 أعمدة وصفوف متتابعة بمسافات واضحة
+    const rowGapSeconds = 0.24; // الفاصل الزمني بين خروج كل صف (3 جنود) والصف الذي يليه
+    const marchSpeed = 72;      // سرعة واقعية متزنة تحافظ على التشكيل
+    const travelDur = Math.max(0.8, dist / marchSpeed);
+    const waveType = from.owner === 'player' ? playerUnitType : from.unitType;
+    const baseSeed = Math.random() * 1000;
+
+    // بناء طابور الجنود الفردي: كل جندي يحمل صفه وعموده وتوقيت خروجه من البوابة
+    const soldiers = [];
+    for (let i = 0; i < count; i++) {
+      const row = Math.floor(i / 3);
+      const col = (i % 3) - 1; // -1 (يسار)، 0 (وسط)، +1 (يمين)
+      soldiers.push({
+        id: i,
+        row,
+        col,
+        delay: row * rowGapSeconds,
+        seed: baseSeed + i * 1.37,
+        x: doorX,
+        y: doorY,
+        emerged: false,
+        alive: true,
+        arrived: false
+      });
+    }
+
+    waves.push({
+      from, to,
+      owner: from.owner,
+      type: waveType,
+      elapsed: 0,
+      travelDur,
+      marchSpeed,
+      dirX, dirY,
+      doorX, doorY,
+      targetX, targetY,
+      soldiers,
+      dustTimer: 0
+    });
+
+    if (from.owner === 'player') playSound('attack');
+  }
+
+  function soldierWorldPos(w, s, soldierElapsed) {
+    const perpX = -w.dirY, perpY = w.dirX;
+    const colSpacing = 12; // المسافة العرضية بين الجنود الثلاثة في الصف الواحد
+    const progress = Math.min(1, Math.max(0, soldierElapsed / w.travelDur));
+    const cx = lerp(w.doorX, w.targetX, progress);
+    const cy = lerp(w.doorY, w.targetY, progress);
+    return {
+      x: cx + perpX * (s.col * colSpacing),
+      y: cy + perpY * (s.col * colSpacing),
+      progress
+    };
+  }
+
+  function updateWaves(dt) {
+    let hudDirty = false;
+
+    // 1. تحديث حركة كل جندي خرج من البوابة ووصوله الفوري للقلعة المستهدفة
+    for (const w of waves) {
+      w.elapsed += dt;
+      w.dustTimer -= dt;
+      let spawnedDustThisFrame = false;
+
+      for (const s of w.soldiers) {
+        if (!s.alive || s.arrived) continue;
+
+        const soldierElapsed = w.elapsed - s.delay;
+        // الجندي لم يحن وقت خروجه من البوابة بعد -> يظل مخفيًا داخل القلعة
+        if (soldierElapsed < 0) {
+          s.emerged = false;
+          continue;
+        }
+
+        s.emerged = true;
+        const pos = soldierWorldPos(w, s, soldierElapsed);
+        s.x = pos.x;
+        s.y = pos.y;
+
+        if (!spawnedDustThisFrame && w.dustTimer <= 0 && pos.progress > 0.05 && pos.progress < 0.95) {
+          spawnDust(s.x, s.y);
+          spawnedDustThisFrame = true;
+        }
+
+        // لحظة وصول هذا الجندي تحديدًا إلى القلعة المستهدفة -> حسم تأثيره فورًا
+        if (pos.progress >= 1) {
+          s.arrived = true;
+          s.alive = false;
+          applySingleSoldierImpact(w, s);
+          hudDirty = true;
+        }
+      }
+
+      if (w.dustTimer <= 0) w.dustTimer = 0.14;
+    }
+
+    // 2. التحام الجنود المتواجهين في منتصف الطريق (جندي مقابل جندي)
+    for (let i = 0; i < waves.length; i++) {
+      const wa = waves[i];
+      for (let j = i + 1; j < waves.length; j++) {
+        const wb = waves[j];
+        if (wa.owner === wb.owner) continue;
+
+        for (const sa of wa.soldiers) {
+          if (!sa.alive || !sa.emerged || sa.arrived) continue;
+          for (const sb of wb.soldiers) {
+            if (!sb.alive || !sb.emerged || sb.arrived) continue;
+
+            if (Math.hypot(sa.x - sb.x, sa.y - sb.y) < SOLDIER_CLASH_DIST) {
+              resolveSoldierDuel(wa, sa, wb, sb);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // تنظيف الموجات التي انتهى جميع جنودها
+    waves = waves.filter(w => w.soldiers.some(s => s.alive && !s.arrived));
+
+    if (hudDirty) {
+      updateHud();
+      checkGameOver();
+    }
+  }
+
+  function resolveSoldierDuel(wa, sa, wb, sb) {
+    const mx = (sa.x + sb.x) / 2;
+    const my = (sa.y + sb.y) / 2;
+
+    const bonusA = (wa.owner === 'player' && rageActive) ? RAGE_BONUS : 1;
+    const bonusB = (wb.owner === 'player' && rageActive) ? RAGE_BONUS : 1;
+    const powerA = rpsMultiplier(wa.type, wb.type) * bonusA;
+    const powerB = rpsMultiplier(wb.type, wa.type) * bonusB;
+
+    if (powerA > powerB * 1.15) {
+      // تفوق نوعي واضح: يهزم خصمه ويكمل طريقه (أو يتأثر باحتمال بسيط)
+      sb.alive = false;
+      if (wb.owner === 'player') troopsLost += 1;
+      if (Math.random() < 0.45) {
+        sa.alive = false;
+        if (wa.owner === 'player') troopsLost += 1;
+      }
+    } else if (powerB > powerA * 1.15) {
+      sa.alive = false;
+      if (wa.owner === 'player') troopsLost += 1;
+      if (Math.random() < 0.45) {
+        sb.alive = false;
+        if (wb.owner === 'player') troopsLost += 1;
+      }
+    } else {
+      // تعادل في القوة: الجنديان يسقطان معًا
+      sa.alive = false;
+      sb.alive = false;
+      if (wa.owner === 'player') troopsLost += 1;
+      if (wb.owner === 'player') troopsLost += 1;
+    }
+
+    spawnParticles(mx, my, getOwnerColor(wa.owner), 4);
+    spawnParticles(mx, my, getOwnerColor(wb.owner), 4);
+    addShake(1.2);
+    playSound('hit');
+  }
+
+  function applySingleSoldierImpact(w, s) {
+    const target = w.to;
+    target.hitFlash = Math.min(1, target.hitFlash + 0.35);
+
+    if (target.owner === w.owner) {
+      // دعم فوري لقلعة صديقة بمقدار +1 جندي
+      if (target.troops < target.maxTroops) {
+        target.troops = Math.min(target.maxTroops, target.troops + 1);
+      }
+      spawnParticles(s.x, s.y - 6, getOwnerColor(w.owner), 3);
+      if (target.feedbackCooldown <= 0) {
+        addDamageNumber(target.x, target.y - 42, '+1', '#93c5fd');
+        target.feedbackCooldown = 0.28;
+      }
+      return;
+    }
+
+    // هجوم فوري على قلعة العدو مع احتساب تفوق الأسلحة والغضب
+    const bonus = (w.owner === 'player' && rageActive) ? RAGE_BONUS : 1;
+    const attackDamage = rpsMultiplier(w.type, target.unitType) * bonus;
+    target.troops -= attackDamage;
+
+    if (w.owner === 'player') {
+      // الجندي المهاجم يستهلك نفسه عند الاشتباك مع حامية القلعة
+      troopsLost += 1;
+    }
+
+    if (target.troops <= 0) {
+      // سقوط القلعة فورًا عند وصول الجندي الحاسم!
+      target.owner = w.owner;
+      target.troops = 1;
+      target.prodTimer = 0;
+
+      if (w.owner === 'player') {
+        target.maxTroops = Math.max(target.maxTroops, 45);
+        target.prodMs = 620;
+        castlesCaptured++;
+        STATE.totalCaptures = (STATE.totalCaptures || 0) + 1;
+        if (STATE.totalCaptures >= 20) unlockAchievement('capture20');
+        playSound('capture');
+        addDamageNumber(target.x, target.y - 42, '⚔ احتلال!', '#fbbf24');
+      } else {
+        target.maxTroops = 32;
+        target.prodMs = 1000;
+        castlesLost++;
+        addDamageNumber(target.x, target.y - 42, 'خسارة!', '#fca5a5');
+      }
+
+      spawnParticles(target.x, target.y - 12, '#fbbf24', 24);
+      spawnParticles(target.x, target.y - 12, '#ffffff', 10);
+      addShake(9);
+    } else {
+      spawnParticles(s.x, s.y - 6, '#fca5a5', 4);
+      if (target.feedbackCooldown <= 0) {
+        const shownDmg = attackDamage >= 1.3 ? '-2' : '-1';
+        addDamageNumber(target.x, target.y - 42, shownDmg, '#fca5a5');
+        target.feedbackCooldown = 0.25;
+        playSound('hit');
+      }
+      addShake(1.5);
+    }
+  }
+
+  function getOwnerColor(owner) {
+    return owner === 'player' ? SKINS[STATE.skin].color : ENEMY_SKIN.color;
+  }
+
+  /* ====================== ذكاء العدو ====================== */
+  function updateAI(dt) {
+    if (gameOver) return;
+    aiTimer -= dt;
+    if (aiTimer > 0) return;
+    const lvl = LEVELS[STATE.levelIndex];
+    aiTimer = lvl.aiInterval * (0.85 + Math.random() * 0.3);
+
+    const enemies = castles.filter(c => c.owner === 'enemy');
+    const mine = castles.filter(c => c.owner === 'player');
+    if (!enemies.length || !mine.length) return;
+
+    enemies.sort((a, b) => b.troops - a.troops);
+    let attacks = 0;
+    const maxAttacks = lvl.aiMultiAttack || 1;
+
+    for (const attacker of enemies) {
+      if (attacks >= maxAttacks) break;
+      if (attacker.troops < lvl.aiThreshold) continue;
+
+      let bestTarget = null, bestScore = -Infinity;
+      for (const p of mine) {
+        const dist = Math.hypot(p.x - attacker.x, p.y - attacker.y);
+        const rps = rpsMultiplier(attacker.unitType, p.unitType);
+        const effDefense = p.troops / rps;
+        const score = -effDefense * 12 - dist * 0.08;
+        if (score > bestScore) { bestScore = score; bestTarget = p; }
+      }
+      if (!bestTarget) continue;
+      if (attacker.troops < lvl.aiThreshold * 0.8) continue;
+      const count = Math.floor(attacker.troops * lvl.aiSendFraction);
+      if (count < 3) continue;
+      sendTroops(attacker, bestTarget, count);
+      attacks++;
+    }
+  }
+
+  /* ====================== الإرسال التلقائي ====================== */
+  function updateAutoSend(dt) {
+    if (!STATE.autoSend || gameOver) return;
+    if (!updateAutoSend.timer) updateAutoSend.timer = 0;
+    updateAutoSend.timer += dt;
+    if (updateAutoSend.timer < 1.5) return;
+    updateAutoSend.timer = 0;
+    for (const c of castles) {
+      if (c.owner !== 'player') continue;
+      if (c.troops < c.maxTroops) continue;
+      let best = null, bestDist = Infinity;
+      for (const e of castles) {
+        if (e.owner !== 'enemy') continue;
+        const d = Math.hypot(e.x - c.x, e.y - c.y);
+        if (d < bestDist) { bestDist = d; best = e; }
+      }
+      if (best) sendTroops(c, best, c.troops);
+    }
+  }
+
+  /* ====================== الغضب ====================== */
+  function updateRage(dt) {
+    if (rageActive) {
+      rageTimer -= dt;
+      if (rageTimer <= 0) { rageActive = false; rageMeter = 0; }
+    }
+    if (!rageActive) rageMeter = Math.min(100, rageMeter + dt * 1.5);
+    updateRageUI();
+  }
+  function activateRage() {
+    if (rageActive || rageMeter < 100) return;
+    rageActive = true; rageTimer = RAGE_DURATION;
+    STATE.rageUses = (STATE.rageUses || 0) + 1;
+    if (STATE.rageUses >= 10) unlockAchievement('rage_master');
+    saveState();
+    playSound('rage');
+    addDamageNumber(450, 300, '🔥 غضب!', '#fbbf24');
+    addShake(15);
+  }
+  function updateRageUI() {
+    const btn = document.getElementById('rageBtn');
+    const pct = document.querySelector('#rageBtn .ragePct');
+    const bar = document.getElementById('rageBar');
+    if (!btn) return;
+    if (rageActive) {
+      btn.classList.remove('ready'); btn.classList.add('active');
+      pct.textContent = Math.ceil(rageTimer) + 's';
+      bar.style.width = (rageTimer / RAGE_DURATION * 100) + '%';
+    } else {
+      btn.classList.remove('active');
+      btn.classList.toggle('ready', rageMeter >= 100);
+      pct.textContent = Math.floor(rageMeter) + '%';
+      bar.style.width = rageMeter + '%';
+    }
+  }
+
+  /* ====================== الجزيئات ====================== */
+  function spawnParticles(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 170;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50,
+        life: 0.55 + Math.random() * 0.55,
+        r: 2 + Math.random() * 4, color
+      });
+    }
+  }
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 280 * dt; p.vx *= 0.98;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+  function drawParticle(p) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.6));
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function addDamageNumber(x, y, text, color) {
+    damageNums.push({ x, y, text, color: color || '#fff', life: 0.85, maxLife: 0.85, vy: -50 });
+  }
+  function updateDamageNums(dt) {
+    for (let i = damageNums.length - 1; i >= 0; i--) {
+      const d = damageNums[i];
+      d.y += d.vy * dt; d.life -= dt;
+      if (d.life <= 0) damageNums.splice(i, 1);
+    }
+  }
+  function drawDamageNum(d) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, d.life / 0.4);
+    ctx.font = 'bold 19px Cairo, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 4;
+    ctx.strokeText(d.text, d.x, d.y);
+    ctx.fillStyle = d.color;
+    ctx.fillText(d.text, d.x, d.y);
+    ctx.restore();
+  }
+
+  /* ====================== اهتزاز ====================== */
+  function addShake(amount) { shake = Math.min(20, shake + amount); }
+  function updateShake(dt) {
+    if (shake > 0.1) {
+      shake *= Math.pow(0.05, dt);
+      shakeX = (Math.random() - 0.5) * shake;
+      shakeY = (Math.random() - 0.5) * shake;
+    } else { shake = 0; shakeX = 0; shakeY = 0; }
+  }
+
+  /* ====================== المستوى ====================== */
+  function initGame(levelIndex) {
+    const lvl = LEVELS[levelIndex];
+    castles = []; waves = []; particles = []; damageNums = [];
+    dustTrail = [];
+    gameOver = null; aiTimer = lvl.aiInterval; dragging = null; selectedCastle = null; activePointerId = null; lastStatus = '';
+    paused = false; speed = 1; shake = 0; shakeX = 0; shakeY = 0;
+    gameStartTime = performance.now();
+    troopsSent = 0; troopsLost = 0; castlesCaptured = 0; castlesLost = 0;
+    playerUnitType = 'sword'; rageMeter = 0; rageActive = false; rageTimer = 0;
+
+    const base = makeCastle(450, 520, 'player', lvl.playerTroops, 80, 400, 'sword');
+    castles.push(base);
+
+    BASE_POS.slice(0, lvl.enemyCount).forEach((pos, i) => {
+      const type = lvl.enemyTypes[i] || 'sword';
+      castles.push(makeCastle(pos.x, pos.y, 'enemy', lvl.enemyTroops, lvl.enemyMax, lvl.enemyProdMs, type));
+    });
+
+    document.getElementById('levelName').textContent = L(lvl.name);
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('hint').textContent = T('hint');
+    document.getElementById('hint').style.opacity = '1';
+    updateHud(); updateUnitButtons(); updateSpeedBtn(); updatePauseBtn();
+
+    showTutorial = (completedCount() === 0 && levelIndex === 0);
+    if (showTutorial) {
+      document.getElementById('hint').textContent = T('tutorial');
+      document.getElementById('hint').style.opacity = '1';
+    }
+  }
+
+  function updateCastles(dt) {
+    for (const c of castles) {
+      c.prodTimer += dt * 1000;
+      while (c.prodTimer >= c.prodMs) {
+        c.prodTimer -= c.prodMs;
+        if (c.troops < c.maxTroops) c.troops += 1;
+      }
+      if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt * 3.5);
+      if (c.feedbackCooldown > 0) c.feedbackCooldown = Math.max(0, c.feedbackCooldown - dt);
+      updateCastleSmoke(c, dt);
+    }
+  }
+
+  /* ====================== أحداث وتحكم ====================== */
+  let pointerDownTime = 0, pointerDownPos = null, pointerMoved = false;
+  let selectedCastle = null;
+  let activePointerId = null;
+
+  function findPlayerCastleAt(p) {
+    for (const c of castles) {
+      if (c.owner === 'player' && Math.hypot(p.x-c.x, p.y-(c.y-8)) < CASTLE_HIT) return c;
+    }
+    return null;
+  }
+
+  function onDown(e) {
+    if (gameOver || STATE.screen !== 'playing' || paused) return;
+    const p = toLogical(e.clientX, e.clientY);
+    const own = findPlayerCastleAt(p);
+
+    if (own) {
+      selectedCastle = own;
+      dragging = { from: own, x: p.x, y: p.y };
+      activePointerId = e.pointerId;
+      if (canvas.setPointerCapture && e.pointerId !== undefined) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      canvas.classList.add('dragging');
+      document.getElementById('hint').style.opacity = '0';
+      pointerDownTime = performance.now();
+      pointerDownPos = { x:p.x, y:p.y };
+      pointerMoved = false;
+      e.preventDefault();
+      return;
+    }
+
+    if (selectedCastle && selectedCastle.owner === 'player') {
+      const target = castleUnder(p.x,p.y,selectedCastle);
+      if (target) {
+        sendTroops(selectedCastle,target,Math.floor(selectedCastle.troops));
+        selectedCastle = null;
+        e.preventDefault();
+      }
+    }
+  }
+
+  function onMove(e) {
+    if (!dragging) return;
+    if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+    const p = toLogical(e.clientX,e.clientY);
+    if (pointerDownPos && Math.hypot(p.x-pointerDownPos.x,p.y-pointerDownPos.y)>10) pointerMoved = true;
+    dragging.x=p.x; dragging.y=p.y;
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function onUp(e) {
+    if (!dragging) return;
+    if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+    const p = toLogical(e.clientX,e.clientY);
+    const from=dragging.from;
+    const moved=pointerMoved;
+    dragging=null;
+    activePointerId=null;
+    canvas.classList.remove('dragging');
+    if (canvas.hasPointerCapture && e.pointerId !== undefined) {
+      try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    }
+    if (gameOver || from.owner!=='player') return;
+
+    const target=castleUnder(p.x,p.y,from);
+    if (target && moved) {
+      sendTroops(from,target,Math.floor(from.troops));
+      selectedCastle=null;
+    } else {
+      selectedCastle=from;
+    }
+    if (e.cancelable) e.preventDefault();
+  }
+
+  canvas.addEventListener('pointerdown',onDown);
+  canvas.addEventListener('pointermove',onMove,{passive:false});
+  canvas.addEventListener('pointerup',onUp);
+  canvas.addEventListener('pointercancel',onUp);
+  window.addEventListener('blur',() => {
+    dragging=null; activePointerId=null;
+    canvas.classList.remove('dragging');
+  });
+
+  function castleUnder(x, y, exclude) {
+    for (const c of castles) {
+      if (c === exclude) continue;
+      if (Math.hypot(x - c.x, y - (c.y - 8)) < CASTLE_HIT) return c;
+    }
+    return null;
+  }
+
+  /* ====================== HUD ====================== */
+  function updateHud() {
+    if (!castles.length) {
+      document.getElementById('score').textContent = '0';
+      document.getElementById('total').textContent = '0';
+      return;
+    }
+    const mine = castles.filter(c => c.owner === 'player').length;
+    document.getElementById('score').textContent = mine;
+    document.getElementById('total').textContent = castles.length;
+  }
+  function updateStatus() {
+    const attacking = waves.some(w => w.owner === 'enemy');
+    const s = attacking ? 'attack' : 'calm';
+    if (s === lastStatus) return;
+    lastStatus = s;
+    const pill = document.getElementById('statusPill');
+    if (attacking) { pill.textContent = T('statusAttack'); pill.style.color = '#fca5a5'; }
+    else { pill.textContent = T('statusCalm'); pill.style.color = '#cfe1ff'; }
+  }
+  function updateUnitButtons() {
+    document.querySelectorAll('.unit-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.type === playerUnitType);
+    });
+  }
+  function updateSpeedBtn() {
+    const b = document.getElementById('speedBtn');
+    b.textContent = speed + '×';
+    b.classList.toggle('on', speed > 1);
+  }
+  function updatePauseBtn() {
+    const b = document.getElementById('pauseBtn');
+    b.textContent = paused ? '▶' : '⏸';
+    b.classList.toggle('on', paused);
+  }
+
+  document.querySelectorAll('.unit-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      playerUnitType = b.dataset.type;
+      updateUnitButtons();
+      playSound('click');
+    });
+  });
+  document.getElementById('speedBtn').addEventListener('click', () => {
+    speed = speed === 1 ? 2 : speed === 2 ? 3 : 1;
+    updateSpeedBtn();
+    playSound('click');
+  });
+  document.getElementById('pauseBtn').addEventListener('click', () => {
+    if (gameOver || STATE.screen !== 'playing') return;
+    paused = !paused;
+    updatePauseBtn();
+    playSound('click');
+    if (paused) showPauseMenu();
+    else document.getElementById('overlay').classList.remove('show');
+  });
+  document.getElementById('rageBtn').addEventListener('click', () => {
+    if (rageMeter >= 100 && !rageActive) activateRage();
+  });
+
+  /* ====================== نهاية اللعبة ====================== */
+  function checkGameOver() {
+    const mine = castles.filter(c => c.owner === 'player').length;
+    if (mine === 0) endGame(false);
+    else if (mine === castles.length) endGame(true);
+  }
+
+  function computeStars() {
+    const elapsed = (performance.now() - gameStartTime) / 1000;
+    if (elapsed < 60) return 3;
+    if (elapsed < 90) return 2;
+    return 1;
+  }
+
+  function endGame(win) {
+    if (gameOver) return;
+    gameOver = win ? 'win' : 'lose';
+    waves = []; dragging = null;
+    canvas.classList.remove('dragging');
+    const elapsed = (performance.now() - gameStartTime) / 1000;
+
+    if (win) {
+      const stars = computeStars();
+      if (!STATE.completed[STATE.levelIndex] || STATE.completed[STATE.levelIndex] < stars) {
+        STATE.completed[STATE.levelIndex] = stars;
+      }
+      if (elapsed < 30) unlockAchievement('fast_win');
+      unlockAchievement('first_win');
+      if (completedCount() >= 5) unlockAchievement('level5');
+      if (completedCount() >= 10) unlockAchievement('level10');
+      if (completedCount() >= LEVELS.length) unlockAchievement('level15');
+      const threeStars = Object.values(STATE.completed).filter(s => s >= 3).length;
+      if (threeStars >= 5) unlockAchievement('star5');
+      saveState();
+      playSound('victory');
+    } else {
+      playSound('defeat');
+    }
+
+    const hasNext = STATE.levelIndex < LEVELS.length - 1;
+    document.getElementById('ovTitle').textContent = win ? T('youWin') : T('youLose');
+    document.getElementById('ovText').textContent = win
+      ? (hasNext ? T('winNext') : T('winAll'))
+      : T('loseText');
+
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+
+    if (win) {
+      const starsDiv = document.createElement('div');
+      starsDiv.className = 'intro-stars';
+      const s = STATE.completed[STATE.levelIndex] || 1;
+      starsDiv.textContent = '★'.repeat(s) + '☆'.repeat(3 - s);
+      content.appendChild(starsDiv);
+    }
+
+    const statsBox = document.createElement('div');
+    statsBox.className = 'stats-box';
+    const statItems = [
+      { v: Math.round(elapsed) + 's', l: T('statsTime') },
+      { v: castlesCaptured, l: T('statsCaps') },
+      { v: troopsLost, l: T('statsLost') },
+      { v: (STATE.completed[STATE.levelIndex] || 0) + '/3', l: T('statsStars') }
+    ];
+    statItems.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'stat-item';
+      item.innerHTML = '<div class="stat-value">' + s.v + '</div><div class="stat-label">' + s.l + '</div>';
+      statsBox.appendChild(item);
+    });
+    content.appendChild(statsBox);
+
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    if (win && hasNext) {
+      const nextBtn = document.createElement('button');
+      nextBtn.className = 'btn-primary';
+      nextBtn.textContent = T('nextLevel');
+      nextBtn.onclick = () => { playSound('click'); startLevel(STATE.levelIndex + 1); };
+      row.appendChild(nextBtn);
+    } else if (!win) {
+      const retryBtn = document.createElement('button');
+      retryBtn.className = 'btn-primary';
+      retryBtn.textContent = T('retry');
+      retryBtn.onclick = () => { playSound('click'); startLevel(STATE.levelIndex); };
+      row.appendChild(retryBtn);
+    }
+    const menuBtn = document.createElement('button');
+    menuBtn.className = 'btn-secondary';
+    menuBtn.textContent = T('mainMenu');
+    menuBtn.onclick = () => { playSound('click'); showMenu(); };
+    row.appendChild(menuBtn);
+    content.appendChild(row);
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('hint').style.opacity = '0';
+  }
+
+  /* ====================== قائمة الإيقاف ====================== */
+  function showPauseMenu() {
+    document.getElementById('overlay').classList.remove('menu-mode');
+    document.getElementById('ovTitle').textContent = T('pause');
+    document.getElementById('ovText').textContent = '';
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    const resumeBtn = document.createElement('button');
+    resumeBtn.className = 'btn-primary';
+    resumeBtn.textContent = T('resume');
+    resumeBtn.onclick = () => {
+      paused = false; updatePauseBtn(); playSound('click');
+      document.getElementById('overlay').classList.remove('show');
+    };
+    row.appendChild(resumeBtn);
+    const restartBtn = document.createElement('button');
+    restartBtn.className = 'btn-secondary';
+    restartBtn.textContent = T('restart');
+    restartBtn.onclick = () => { playSound('click'); startLevel(STATE.levelIndex); };
+    row.appendChild(restartBtn);
+    const menuBtn = document.createElement('button');
+    menuBtn.className = 'btn-secondary';
+    menuBtn.textContent = T('mainMenu');
+    menuBtn.onclick = () => { playSound('click'); showMenu(); };
+    row.appendChild(menuBtn);
+    content.appendChild(row);
+    document.getElementById('overlay').classList.add('show');
+  }
+
+  /* ====================== شاشات ====================== */
+  function clearGame() {
+    castles = []; waves = []; particles = []; damageNums = []; dustTrail = [];
+    gameOver = null; dragging = null; selectedCastle = null; activePointerId = null; paused = false;
+    canvas.classList.remove('dragging');
+  }
+
+  function showMenu() {
+    STATE.screen = 'menu'; clearGame();
+    document.getElementById('overlay').classList.add('menu-mode');
+    document.getElementById('ovTitle').textContent = T('title');
+    document.getElementById('ovText').textContent = T('subtitle');
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+    const crest = document.createElement('div');
+    crest.className = 'menu-crest'; crest.textContent = '♜'; crest.setAttribute('aria-hidden','true');
+    content.appendChild(crest);
+    const startBtn = document.createElement('button');
+    startBtn.className = 'btn-primary btn-big';
+    startBtn.textContent = T('start');
+    startBtn.onclick = () => { playSound('click'); showIntro(highestUnlocked()); };
+    content.appendChild(startBtn);
+
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    const levelsBtn = document.createElement('button');
+    levelsBtn.className = 'btn-secondary';
+    levelsBtn.textContent = T('levels');
+    levelsBtn.onclick = () => { playSound('click'); showLevels(); };
+    row.appendChild(levelsBtn);
+    const achBtn = document.createElement('button');
+    achBtn.className = 'btn-secondary';
+    achBtn.textContent = T('achievements');
+    achBtn.onclick = () => { playSound('click'); showAchievements(); };
+    row.appendChild(achBtn);
+    const settingsBtn = document.createElement('button');
+    settingsBtn.className = 'btn-secondary';
+    settingsBtn.textContent = T('settings');
+    settingsBtn.onclick = () => { playSound('click'); showSettings(); };
+    row.appendChild(settingsBtn);
+    content.appendChild(row);
+
+    const prog = document.createElement('div');
+    prog.style.color = '#9fb8d8'; prog.style.fontSize = '13px';
+    prog.style.marginTop = '8px'; prog.style.fontWeight = '700';
+    prog.textContent = completedCount() > 0
+      ? `${T('best')}: ${completedCount()} / ${LEVELS.length}`
+      : T('noProgress');
+    content.appendChild(prog);
+
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('hint').style.opacity = '0';
+    document.getElementById('levelName').textContent = '—';
+    updateHud();
+  }
+
+  function showIntro(levelIndex) {
+    document.getElementById('overlay').classList.remove('menu-mode');
+    if (!isLevelUnlocked(levelIndex)) return;
+    STATE.screen = 'intro';
+    clearGame();
+    const lvl = LEVELS[levelIndex];
+    document.getElementById('ovTitle').textContent = T('levelSelect');
+    document.getElementById('ovText').textContent = '';
+
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'intro-card';
+    const s = STATE.completed[levelIndex] || 0;
+    card.innerHTML = `
+      <div class="intro-name">${L(lvl.name)}</div>
+      <div class="intro-stars">${'★'.repeat(s) + '☆'.repeat(3 - s)}</div>
+      <div class="intro-stats">
+        <div class="intro-stat"><div class="v">${lvl.enemyCount}</div><div class="l">${T('enemyCount')}</div></div>
+        <div class="intro-stat"><div class="v">${lvl.playerTroops}</div><div class="l">${T('troops')}</div></div>
+      </div>
+      <div class="intro-desc">${T('rpsHint')}</div>
+    `;
+    content.appendChild(card);
+
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    const startBtn = document.createElement('button');
+    startBtn.className = 'btn-primary';
+    startBtn.textContent = T('startBtn');
+    startBtn.onclick = () => { playSound('click'); startLevel(levelIndex); };
+    row.appendChild(startBtn);
+    const backBtn = document.createElement('button');
+    backBtn.className = 'btn-secondary';
+    backBtn.textContent = T('back');
+    backBtn.onclick = () => { playSound('click'); showLevels(); };
+    row.appendChild(backBtn);
+    content.appendChild(row);
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('hint').style.opacity = '0';
+  }
+
+  function showLevels() {
+    document.getElementById('overlay').classList.remove('menu-mode');
+    STATE.screen = 'levels'; clearGame();
+    document.getElementById('ovTitle').textContent = T('levelSelect');
+    document.getElementById('ovText').textContent = '';
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.className = 'level-grid';
+    for (let i = 0; i < LEVELS.length; i++) {
+      const unlocked = isLevelUnlocked(i);
+      const stars = STATE.completed[i] || 0;
+      const lvl = LEVELS[i];
+      const btn = document.createElement('button');
+      let cls = 'level-btn';
+      if (!unlocked) cls += ' locked';
+      else if (stars > 0) cls += ' completed';
+      else cls += ' unlocked';
+      btn.className = cls;
+      const num = document.createElement('div');
+      num.className = 'level-num'; num.textContent = i + 1;
+      btn.appendChild(num);
+      const nm = document.createElement('div');
+      nm.className = 'level-name';
+      nm.textContent = unlocked ? L(lvl.name) : '🔒';
+      btn.appendChild(nm);
+      if (unlocked) {
+        const st = document.createElement('div');
+        st.className = 'level-stars';
+        st.textContent = stars > 0 ? ('★'.repeat(stars) + '☆'.repeat(3 - stars)) : '☆☆☆';
+        btn.appendChild(st);
+        btn.onclick = () => { playSound('click'); showIntro(i); };
+      } else {
+        btn.disabled = true;
+      }
+      grid.appendChild(btn);
+    }
+    content.appendChild(grid);
+    const backBtn = document.createElement('button');
+    backBtn.className = 'btn-secondary';
+    backBtn.textContent = T('back');
+    backBtn.style.marginTop = '12px';
+    backBtn.onclick = () => { playSound('click'); showMenu(); };
+    content.appendChild(backBtn);
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('hint').style.opacity = '0';
+  }
+
+  function showAchievements() {
+    document.getElementById('overlay').classList.remove('menu-mode');
+    STATE.screen = 'achievements'; clearGame();
+    document.getElementById('ovTitle').textContent = T('achievements');
+    document.getElementById('ovText').textContent = '';
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.className = 'ach-grid';
+    ACHIEVEMENTS.forEach(a => {
+      const unlocked = STATE.achievements.includes(a.id);
+      const card = document.createElement('div');
+      card.className = 'ach-card' + (unlocked ? ' unlocked' : '');
+      card.innerHTML = `
+        <div class="ach-icon">${unlocked ? a.icon : '🔒'}</div>
+        <div class="ach-info">
+          <div class="ach-name">${L(a.name)}</div>
+          <div class="ach-desc">${L(a.desc)}</div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+    content.appendChild(grid);
+    const backBtn = document.createElement('button');
+    backBtn.className = 'btn-secondary';
+    backBtn.textContent = T('back');
+    backBtn.style.marginTop = '12px';
+    backBtn.onclick = () => { playSound('click'); showMenu(); };
+    content.appendChild(backBtn);
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('hint').style.opacity = '0';
+  }
+
+  function showSettings() {
+    document.getElementById('overlay').classList.remove('menu-mode');
+    STATE.screen = 'settings'; clearGame();
+    document.getElementById('ovTitle').textContent = T('settings');
+    document.getElementById('ovText').textContent = '';
+    const content = document.getElementById('ovContent');
+    content.innerHTML = '';
+
+    const langRow = makeSettingRow(T('langLabel'));
+    const langOpts = langRow.querySelector('.setting-options');
+    [['ar', T('langAr')], ['en', T('langEn')]].forEach(([code, label]) => {
+      const b = document.createElement('button');
+      b.className = 'option-btn' + (STATE.lang === code ? ' active' : '');
+      b.textContent = label;
+      b.onclick = () => { STATE.lang = code; saveState(); playSound('click'); showSettings(); };
+      langOpts.appendChild(b);
+    });
+    content.appendChild(langRow);
+
+    const soundRow = makeSettingRow(T('soundLabel'));
+    const soundOpts = soundRow.querySelector('.setting-options');
+    [['on', T('autoOn'), true], ['off', T('autoOff'), false]].forEach(([_, label, val]) => {
+      const b = document.createElement('button');
+      b.className = 'option-btn' + (STATE.sound === val ? ' active' : '');
+      b.textContent = label;
+      b.onclick = () => { STATE.sound = val; saveState(); if (val) playSound('click'); showSettings(); };
+      soundOpts.appendChild(b);
+    });
+    content.appendChild(soundRow);
+
+    const sfxRow = makeSettingRow(T('sfxLabel'));
+    const sfxSl = document.createElement('input');
+    sfxSl.type = 'range'; sfxSl.min = 0; sfxSl.max = 1; sfxSl.step = 0.05;
+    sfxSl.value = STATE.sfxVol; sfxSl.className = 'slider';
+    sfxSl.oninput = () => { STATE.sfxVol = parseFloat(sfxSl.value); updateAudioGains(); saveState(); };
+    sfxSl.onchange = () => playSound('click');
+    sfxRow.querySelector('.setting-options').appendChild(sfxSl);
+    content.appendChild(sfxRow);
+
+    const musicRow = makeSettingRow(T('musicLabel'));
+    const musicSl = document.createElement('input');
+    musicSl.type = 'range'; musicSl.min = 0; musicSl.max = 1; musicSl.step = 0.05;
+    musicSl.value = STATE.musicVol; musicSl.className = 'slider';
+    musicSl.oninput = () => { STATE.musicVol = parseFloat(musicSl.value); updateAudioGains(); saveState(); if (STATE.musicVol > 0 && STATE.sound) startMusic(); };
+    musicRow.querySelector('.setting-options').appendChild(musicSl);
+    content.appendChild(musicRow);
+
+    const autoRow = makeSettingRow(T('autoSendLabel'));
+    const autoOpts = autoRow.querySelector('.setting-options');
+    [['on', T('autoOn'), true], ['off', T('autoOff'), false]].forEach(([_, label, val]) => {
+      const b = document.createElement('button');
+      b.className = 'option-btn' + (STATE.autoSend === val ? ' active' : '');
+      b.textContent = label;
+      b.onclick = () => { STATE.autoSend = val; saveState(); playSound('click'); showSettings(); };
+      autoOpts.appendChild(b);
+    });
+    content.appendChild(autoRow);
+
+    const skinRow = makeSettingRow(T('skinsLabel'));
+    const skinOpts = skinRow.querySelector('.setting-options');
+    SKINS.forEach((sk, i) => {
+      const unlocked = isSkinUnlocked(i);
+      const b = document.createElement('button');
+      b.className = 'option-btn' + (STATE.skin === i ? ' active' : '') + (unlocked ? '' : ' locked');
+      const sw = document.createElement('span');
+      sw.className = 'skin-swatch'; sw.style.background = sk.color;
+      b.appendChild(sw);
+      b.appendChild(document.createTextNode(L(sk.name)));
+      if (!unlocked) {
+        b.appendChild(document.createTextNode(' (' + sk.unlock + ')'));
+        b.disabled = true;
+      } else {
+        b.onclick = () => { STATE.skin = i; saveState(); playSound('click'); showSettings(); };
+      }
+      skinOpts.appendChild(b);
+    });
+    content.appendChild(skinRow);
+
+    const resetRow = makeSettingRow(T('resetProgress'));
+    const resetOpts = resetRow.querySelector('.setting-options');
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'option-btn';
+    resetBtn.style.background = 'linear-gradient(180deg, #dc2626, #991b1b)';
+    resetBtn.style.borderColor = 'rgba(252, 165, 165, 0.6)';
+    resetBtn.textContent = '🗑️';
+    resetBtn.onclick = () => {
+      if (!confirm(T('resetConfirm'))) return;
+      STATE.completed = {}; STATE.achievements = [];
+      STATE.rageUses = 0; STATE.totalCaptures = 0;
+      saveState(); playSound('click');
+      showSettings();
+    };
+    resetOpts.appendChild(resetBtn);
+    content.appendChild(resetRow);
+
+    const backBtn = document.createElement('button');
+    backBtn.className = 'btn-secondary';
+    backBtn.textContent = T('back');
+    backBtn.style.marginTop = '12px';
+    backBtn.onclick = () => { playSound('click'); showMenu(); };
+    content.appendChild(backBtn);
+    document.getElementById('overlay').classList.add('show');
+    document.getElementById('hint').style.opacity = '0';
+  }
+
+  function makeSettingRow(label) {
+    const row = document.createElement('div');
+    row.className = 'setting-row';
+    const lbl = document.createElement('div');
+    lbl.className = 'setting-label'; lbl.textContent = label;
+    row.appendChild(lbl);
+    const opts = document.createElement('div');
+    opts.className = 'setting-options';
+    row.appendChild(opts);
+    return row;
+  }
+
+  function startLevel(i) {
+    if (!isLevelUnlocked(i)) return;
+    document.getElementById('overlay').classList.remove('menu-mode');
+    STATE.screen = 'playing';
+    STATE.levelIndex = i;
+    initGame(i);
+    startMusic();
+  }
+
+  /* ====================== رسم الجنود المتحركين ====================== */
+  function drawWave(w, now) {
+    // رسم الجنود الذين خرجوا فعليًا من البوابة فقط (emerged && alive && !arrived)
+    for (const s of w.soldiers) {
+      if (!s.alive || !s.emerged || s.arrived) continue;
+      drawSoldier(s.x, s.y, w.owner === 'player', now, s.seed, w.type, true);
+    }
+  }
+
+  function drawAim() {
+    if (!dragging) return;
+    const from = dragging.from;
+    const sx = from.x, sy = from.y - 8;
+    const dx = dragging.x - sx, dy = dragging.y - sy;
+    const dist = Math.hypot(dx,dy);
+    if (dist < 2) return;
+    const ux = dx/dist, uy = dy/dist;
+    const ex = dragging.x, ey = dragging.y;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(219,234,254,.95)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10,7]);
+    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(ex,ey); ctx.rotate(Math.atan2(uy,ux));
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-19,-11); ctx.lineTo(-15,0); ctx.lineTo(-19,11); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawMinimap() {
+    const x = W - 108, y = 82, w = 92, h = 62;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,16,24,.62)';
+    roundRect(x,y,w,h,9); ctx.fill();
+    ctx.strokeStyle = 'rgba(226,232,240,.24)'; ctx.lineWidth = 1; ctx.stroke();
+    for (const c of castles) {
+      const px = x + 7 + (c.x/W)*(w-14);
+      const py = y + 7 + (c.y/H)*(h-14);
+      ctx.fillStyle = c.owner === 'player' ? '#60a5fa' : '#f87171';
+      ctx.beginPath(); ctx.arc(px,py,3.5,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ====================== الرسم ====================== */
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
+    ctx.translate(offsetX + shakeX, offsetY + shakeY);
+    ctx.scale(scale, scale);
+    const visualTime = performance.now() / 1000;
+    if (STATE.screen !== 'playing') { drawMenuBackground(visualTime); return; }
+    drawBackground(visualTime);
+    drawDust();
+
+    if (selectedCastle && selectedCastle.owner === 'player' && !dragging) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250,204,21,.95)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([7,5]);
+      ctx.beginPath(); ctx.ellipse(selectedCastle.x,selectedCastle.y+5,67,45,0,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (dragging) {
+      const hov = castleUnder(dragging.x, dragging.y, dragging.from);
+      if (hov) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 170);
+        ctx.save();
+        ctx.strokeStyle = hov.owner === 'player'
+          ? SKINS[STATE.skin].light + 'cc'
+          : 'rgba(251,191,36,' + (0.5 + 0.45 * pulse) + ')';
+        ctx.lineWidth = 5; ctx.setLineDash([11, 9]);
+        ctx.lineDashOffset = -performance.now() / 60;
+        ctx.beginPath(); ctx.ellipse(hov.x, hov.y - 8, 62, 52, 0, 0, Math.PI*2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    const sorted = castles.slice().sort((a, b) => a.y - b.y);
+    for (const c of sorted) drawCastle(c, visualTime);
+    for (const w of waves) drawWave(w, visualTime);
+    for (const p of particles) drawParticle(p);
+    for (const d of damageNums) drawDamageNum(d);
+    drawAim();
+    drawMinimap();
+
+    if (rageActive) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(239, 68, 68, ' + (0.08 + 0.04 * Math.sin(performance.now() / 100)) + ')';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+
+  /* ====================== الحلقة الرئيسية ====================== */
+  let lastT = 0;
+  function loop(t) {
+    const rawDt = Math.min(0.05, (t - lastT) / 1000 || 0);
+    lastT = t;
+
+    if (!gameOver && STATE.screen === 'playing' && castles.length > 0 && !paused) {
+      const dt = rawDt * speed;
+      updateCastles(dt);
+      updateWaves(dt);
+      updateDust(dt);
+      updateAI(dt);
+      updateAutoSend(dt);
+      updateRage(dt);
+    }
+    updateParticles(rawDt);
+    updateDamageNums(rawDt);
+    updateShake(rawDt);
+    updateStatus();
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  /* ====================== التشغيل ====================== */
+  window.addEventListener('resize', resize);
+  loadState();
+  resize();
+  showMenu();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
